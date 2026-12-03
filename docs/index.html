@@ -200,18 +200,11 @@ const T = {
        genres:'الأنواع: ', because:'لأنك حبيت ', match:'التطابق ', moveOne:'حرّك مؤشراً واحداً على الأقل فوق الصفر.', sep:'، '}
 };
 const GENRE_AR = {Drama:'دراما', Comedy:'كوميديا', Crime:'جريمة', Thriller:'تشويق', 'Sci-Fi':'خيال علمي', Fantasy:'فانتازيا', Action:'أكشن', Romance:'رومانسي'};
-const TITLE_AR = {'Breaking Bad':'بريكنج باد','Better Call Saul':'بيتر كول سول','The Sopranos':'ذا سوبرانوز','Narcos':'ناركوس',
-  'Money Heist':'لا كاسا دي بابيل','Peaky Blinders':'بيكي بلايندرز','Sherlock':'شيرلوك','True Detective':'ترو ديتكتيف','Mindhunter':'مايندهنتر',
-  'Dark':'دارك','Stranger Things':'سترينجر ثينجز','Black Mirror':'بلاك ميرور','Westworld':'ويست وورلد','The Expanse':'ذا إكسبانس',
-  'Severance':'سيفيرانس','Game of Thrones':'صراع العروش','The Witcher':'ذا ويتشر','House of the Dragon':'آل التنين','Arcane':'آركين',
-  'The Mandalorian':'ذا ماندالوريان','Vikings':'الفايكنج','Resurrection: Ertugrul':'قيامة أرطغرل','The Boys':'ذا بويز','Friends':'فريندز',
-  'The Office':'ذا أوفيس','Brooklyn Nine-Nine':'بروكلين ناين-ناين','Tash Ma Tash':'طاش ما طاش','Crash Landing on You':'الهبوط الاضطراري للحب',
-  'Bridgerton':'بريدجرتون','Al Hayba':'الهيبة'};
 let LANG = 'en';
 try { const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') LANG = s; } catch (e) {}
 const t = k => T[LANG][k];
 const gName = g => LANG === 'ar' ? (GENRE_AR[g] || g) : g;
-const sName = title => LANG === 'ar' ? (TITLE_AR[title] || title) : title;
+const sName = title => title;   // series names stay in English in both languages
 
 // ---- UI ----
 const $ = id => document.getElementById(id);
