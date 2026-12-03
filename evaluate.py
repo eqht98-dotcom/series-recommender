@@ -62,13 +62,6 @@ def evaluate_model(model, train, test):
             "coverage": len(recommended) / train.shape[1]}
 
 
-def best_possible_precision(test):
-    """Highest P@5 any model could reach: limited by how many relevant movies are hidden."""
-    rel = (test >= 4).sum(axis=1)
-    rel = rel[rel > 0]
-    return float(np.mean(np.minimum(rel, K) / K))
-
-
 def run():
     data = load_data()
     R, F = data["R"], data["F"]
@@ -80,10 +73,9 @@ def run():
         "Item-CF": lambda: ItemCFRecommender(neighbours=10),
     }
 
-    results, ceilings = {}, []
+    results = {}
     for seed in SEEDS:
         tr, te = train_test_split(R, np.random.default_rng(seed))
-        ceilings.append(best_possible_precision(te))
         for name, make in models.items():
             m = evaluate_model(make(), tr, te)
             for key, val in m.items():
@@ -91,7 +83,6 @@ def run():
 
     summary = {name: {k: (float(np.mean(v)), float(np.std(v))) for k, v in ms.items()}
                for name, ms in results.items()}
-    ceiling = float(np.mean(ceilings))
 
     print(f"\nResults over {len(SEEDS)} splits (mean +/- std), K={K}:")
     header = f"{'Model':16s}{'P@5':>14s}{'R@5':>14s}{'Hit@5':>14s}{'Coverage':>10s}"
@@ -104,13 +95,11 @@ def run():
             row += f"{mu:>8.3f}±{sd:.3f}"
         row += f"{s['coverage'][0]:>10.0%}"
         print(row)
-    print(f"\nBest possible Precision@5 on these test sets: {ceiling:.3f}")
 
     with open("results.json", "w") as f:
         json.dump({"dataset": {"viewers": int(R.shape[0]), "movies": int(R.shape[1]),
                                "ratings": int((R > 0).sum()),
                                "sparsity": float(1 - (R > 0).mean())},
-                   "best_possible_precision": ceiling,
                    "summary": summary}, f, indent=2)
 
     try:

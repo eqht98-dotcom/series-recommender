@@ -5,7 +5,6 @@
     "ratings": 41084,
     "sparsity": 0.8375484381178331
   },
-  "best_possible_precision": 0.8673070854256792,
   "summary": {
     "Content-based": {
       "precision": [
