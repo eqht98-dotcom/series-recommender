@@ -3,11 +3,11 @@ recommender.py
 --------------
 Two recommenders that share the same interface:
 
-    model.fit(R)                      # R = rating matrix, 0 = not watched
-    model.scores(u) -> np.ndarray     # one score per series (higher = better)
-    model.recommend(u, k) -> list     # top-k series indices not yet watched
+    model.fit(R)                      # R = rating matrix, 0 = not rated
+    model.scores(u) -> np.ndarray     # one score per movie (higher = better)
+    model.recommend(u, k) -> list     # top-k movie indices not yet rated
 
-1. ContentBasedRecommender - match series genres to the viewer's taste profile.
+1. ContentBasedRecommender - match movie genres to the viewer's taste profile.
 2. ItemCFRecommender       - item-based collaborative filtering
                              ("viewers who liked X also liked Y").
 """
@@ -33,17 +33,17 @@ class BaseRecommender:
 
     def recommend(self, u, k=5):
         s = self.scores(u).astype(float).copy()
-        s[self.R[u] > 0] = -np.inf               # never recommend a series already watched
+        s[self.R[u] > 0] = -np.inf               # never recommend a movie already rated
         order = np.argsort(-s, kind="stable")
         return [int(i) for i in order[:k] if np.isfinite(s[i])]
 
 
 class ContentBasedRecommender(BaseRecommender):
     """
-    Builds a taste profile for each viewer from the genres of the series
+    Builds a taste profile for each viewer from the genres of the movies
     they rated, weighted by how much they liked each one (rating - their mean).
-    A series' score = cosine similarity between its genre vector and the profile.
-    Works for a brand-new series (no ratings yet) because it only needs genres.
+    A movie's score = cosine similarity between its genre vector and the profile.
+    Works for a brand-new movie (no ratings yet) because it only needs genres.
     """
 
     def __init__(self, features):
@@ -66,10 +66,13 @@ class ContentBasedRecommender(BaseRecommender):
         """Also used for cold start: a new viewer sets their genre tastes."""
         Fn = self.F / np.linalg.norm(self.F, axis=1, keepdims=True)
         n = np.linalg.norm(p)
-        return Fn @ (p / n) if n > 0 else np.zeros(len(self.F))
+        if n == 0:
+            return np.zeros(len(self.F))
+        # round so movies with the same genres tie exactly (avoids float noise in ranking)
+        return np.round(Fn @ (p / n), 10)
 
     def explain(self, u, j, top=2):
-        """Why was series j recommended? The genres it shares with the viewer's taste."""
+        """Why was movie j recommended? The genres it shares with the viewer's taste."""
         p = self.profile(u)
         shared = p * self.F[j]                   # positive where both are high
         return [int(t) for t in np.argsort(-shared)[:top] if shared[t] > 0]
@@ -79,10 +82,10 @@ class ItemCFRecommender(BaseRecommender):
     """
     Item-based collaborative filtering.
     1. Mean-centre each viewer's ratings (removes generous/strict bias).
-    2. Similarity between two series = cosine of their rating columns.
-    3. Predicted score of series j for viewer u =
+    2. Similarity between two movies = cosine of their rating columns.
+    3. Predicted score of movie j for viewer u =
            sum_i sim(j,i) * centred_rating(u,i)  /  sum_i |sim(j,i)|
-       over the k most similar series i that u has rated.
+       over the k most similar movies i that u has rated.
     """
 
     def __init__(self, neighbours=10):
@@ -94,25 +97,26 @@ class ItemCFRecommender(BaseRecommender):
         means = np.where(rated.any(axis=1),
                          R.sum(axis=1) / np.maximum(rated.sum(axis=1), 1), 0)
         self.C = np.where(rated, R - means[:, None], 0.0)   # centred ratings
-        self.S = cosine_matrix(self.C.T)                    # series x series
+        self.S = cosine_matrix(self.C.T)                    # movie x movie
         np.fill_diagonal(self.S, 0.0)
         return self
 
     def scores(self, u):
         rated = np.where(self.R[u] > 0)[0]
-        out = np.zeros(self.R.shape[1])
         if len(rated) == 0:
-            return out
-        for j in range(self.R.shape[1]):
-            sims = self.S[j, rated]
-            top = np.argsort(-np.abs(sims))[: self.k]       # k nearest neighbours
-            denom = np.abs(sims[top]).sum()
-            if denom > 0:
-                out[j] = sims[top] @ self.C[u, rated[top]] / denom
-        return out
+            return np.zeros(self.R.shape[1])
+        sims = self.S[:, rated]                             # every movie x rated movies
+        k = min(self.k, len(rated))
+        # keep, for every movie, only its k most similar rated movies (k nearest neighbours)
+        top = np.argpartition(-np.abs(sims), k - 1, axis=1)[:, :k]
+        s_top = np.take_along_axis(sims, top, axis=1)
+        c_top = self.C[u, rated][top]                       # the viewer's centred ratings of them
+        denom = np.abs(s_top).sum(axis=1)
+        num = (s_top * c_top).sum(axis=1)
+        return np.divide(num, denom, out=np.zeros_like(num), where=denom > 0)
 
     def explain(self, u, j, top=2):
-        """Why was series j recommended? The liked series most similar to it."""
+        """Why was movie j recommended? The liked movies most similar to it."""
         liked = np.where(self.R[u] >= 4)[0]
         if len(liked) == 0:
             return []

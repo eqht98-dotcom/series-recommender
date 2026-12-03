@@ -4,19 +4,17 @@ evaluate.py
 Offline evaluation: Content-based vs Item-based collaborative filtering.
 
 Method (hold-out test):
-  * For every viewer, hide 25% of their ratings (the "test set").
+  * For every viewer, hide 25% of their real ratings (the "test set").
   * Train each model on the remaining 75%.
   * Ask for the top-5 recommendations and check them against the hidden ratings.
-  * A hidden series counts as "relevant" if the viewer rated it 4 or 5.
+  * A hidden movie counts as "relevant" if the viewer rated it 4 or 5.
   * Repeat with 5 different random splits and report mean +/- std.
 
 Metrics:
-  Precision@5  - of the 5 series recommended, what fraction were relevant?
-  Recall@5     - of the viewer's relevant hidden series, what fraction did we find?
-  HitRate@5    - fraction of viewers who got at least one relevant series.
-  TrueMatch@5  - average similarity between recommended series and the viewer's
-                 *hidden* taste profile (possible only because the data is synthetic).
-  Coverage     - fraction of the 30 series that get recommended to anyone.
+  Precision@5  - of the 5 movies recommended, what fraction were relevant?
+  Recall@5     - of the viewer's relevant hidden movies, what fraction did we find?
+  HitRate@5    - fraction of viewers who got at least one relevant movie.
+  Coverage     - fraction of the movies that get recommended to anyone.
 
 Run:  python evaluate.py
 """
@@ -24,7 +22,7 @@ Run:  python evaluate.py
 import json
 import numpy as np
 
-from data import generate_ratings, series_feature_matrix
+from data import load_data
 from recommender import ContentBasedRecommender, ItemCFRecommender
 
 K = 5
@@ -44,19 +42,14 @@ def train_test_split(R, rng):
     return train, test
 
 
-def evaluate_model(model, train, test, tastes, F):
+def evaluate_model(model, train, test):
     model.fit(train)
-    Fn = F / np.linalg.norm(F, axis=1, keepdims=True)
-    P, Rc, H, TM, recommended = [], [], [], [], set()
+    P, Rc, H, recommended = [], [], [], set()
 
     for u in range(train.shape[0]):
         relevant = set(np.where(test[u] >= 4)[0])
         recs = model.recommend(u, K)
         recommended.update(recs)
-
-        # True taste match (ground truth known only for synthetic data).
-        prof = tastes[u] / np.linalg.norm(tastes[u])
-        TM.append(float(np.mean(Fn[recs] @ prof)))
 
         if not relevant:          # nothing to find for this viewer; skip P/R
             continue
@@ -66,20 +59,20 @@ def evaluate_model(model, train, test, tastes, F):
         H.append(1.0 if hits else 0.0)
 
     return {"precision": np.mean(P), "recall": np.mean(Rc), "hit_rate": np.mean(H),
-            "true_match": np.mean(TM), "coverage": len(recommended) / train.shape[1]}
+            "coverage": len(recommended) / train.shape[1]}
 
 
 def best_possible_precision(test):
-    """Highest P@5 any model could reach: limited by how many relevant series are hidden."""
+    """Highest P@5 any model could reach: limited by how many relevant movies are hidden."""
     rel = (test >= 4).sum(axis=1)
     rel = rel[rel > 0]
     return float(np.mean(np.minimum(rel, K) / K))
 
 
 def run():
-    R, tastes = generate_ratings()
-    F = series_feature_matrix()
-    print(f"Dataset: {R.shape[0]} viewers, {R.shape[1]} series, "
+    data = load_data()
+    R, F = data["R"], data["F"]
+    print(f"Dataset: {R.shape[0]} viewers, {R.shape[1]} movies, "
           f"{int((R > 0).sum())} ratings, sparsity {1 - (R > 0).mean():.1%}")
 
     models = {
@@ -92,7 +85,7 @@ def run():
         tr, te = train_test_split(R, np.random.default_rng(seed))
         ceilings.append(best_possible_precision(te))
         for name, make in models.items():
-            m = evaluate_model(make(), tr, te, tastes, F)
+            m = evaluate_model(make(), tr, te)
             for key, val in m.items():
                 results.setdefault(name, {}).setdefault(key, []).append(val)
 
@@ -101,12 +94,12 @@ def run():
     ceiling = float(np.mean(ceilings))
 
     print(f"\nResults over {len(SEEDS)} splits (mean +/- std), K={K}:")
-    header = f"{'Model':16s}{'P@5':>14s}{'R@5':>14s}{'Hit@5':>14s}{'TrueMatch':>14s}{'Coverage':>10s}"
+    header = f"{'Model':16s}{'P@5':>14s}{'R@5':>14s}{'Hit@5':>14s}{'Coverage':>10s}"
     print(header)
     print("-" * len(header))
     for name, s in summary.items():
         row = f"{name:16s}"
-        for key in ["precision", "recall", "hit_rate", "true_match"]:
+        for key in ["precision", "recall", "hit_rate"]:
             mu, sd = s[key]
             row += f"{mu:>8.3f}±{sd:.3f}"
         row += f"{s['coverage'][0]:>10.0%}"
@@ -114,7 +107,7 @@ def run():
     print(f"\nBest possible Precision@5 on these test sets: {ceiling:.3f}")
 
     with open("results.json", "w") as f:
-        json.dump({"dataset": {"viewers": int(R.shape[0]), "series": int(R.shape[1]),
+        json.dump({"dataset": {"viewers": int(R.shape[0]), "movies": int(R.shape[1]),
                                "ratings": int((R > 0).sum()),
                                "sparsity": float(1 - (R > 0).mean())},
                    "best_possible_precision": ceiling,
