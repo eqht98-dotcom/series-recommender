@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TV Series Recommender – Live Demo</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
 :root{--ink:#17202C;--paper:#F4F1EA;--paper2:#E8E3D8;--accent:#D9652B;--blue:#2F5F8F;--muted:#5A6472;--card:#FFFFFF}
 *{box-sizing:border-box}
@@ -46,53 +46,62 @@ th{background:var(--ink);color:var(--paper);text-align:left;padding:8px;font-wei
 td{padding:8px;border-bottom:1px solid var(--paper2)}
 tr.best td{background:#FBE7DA;font-weight:600}
 .tw{overflow-x:auto}
+[dir=rtl] body,[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] .btn,[dir=rtl] .tabs button{font-family:"IBM Plex Sans Arabic",Inter,system-ui,sans-serif}
+[dir=rtl] th{text-align:right}
+[dir=rtl] .slider output{text-align:left}
+.lang{display:flex;align-self:flex-end;margin-bottom:10px;background:#223042;border-radius:8px;padding:3px}
+.lang button{border:0;background:transparent;color:#B9C1CB;font:600 13px Inter,"IBM Plex Sans Arabic",sans-serif;padding:6px 10px;border-radius:6px;cursor:pointer}
+.lang button.on{background:var(--accent);color:#fff}
+header{display:flex;flex-direction:column}
+.ltr{direction:ltr;unicode-bidi:isolate}
 </style>
 </head>
 <body>
 <header>
-<p class="kicker">CSC 387 · AI Project</p>
-<h1>TV Series Recommender</h1>
-<p class="sub">Two methods: content-based vs item-based collaborative filtering</p>
+<div class="lang"><button data-l="en">EN</button><button data-l="ar">عربي</button></div>
+<p class="kicker" data-i18n="kicker"></p>
+<h1 data-i18n="title"></h1>
+<p class="sub" data-i18n="sub"></p>
 </header>
 <main>
 <div class="tabs" role="tablist">
-<button class="on" data-p="p1">Existing viewer</button>
-<button data-p="p2">New viewer</button>
-<button data-p="p3">Results</button>
+<button class="on" data-p="p1" data-i18n="tab1"></button>
+<button data-p="p2" data-i18n="tab2"></button>
+<button data-p="p3" data-i18n="tab3"></button>
 </div>
 
 <section class="panel on" id="p1">
 <div class="card">
-<h2>Pick a viewer (0–199)</h2>
+<h2 data-i18n="pick"></h2>
 <div class="row">
 <input type="number" id="uid" min="0" max="199" value="0" inputmode="numeric">
-<button class="btn" id="go">Recommend</button>
-<button class="btn ghost" id="rnd">Random</button>
+<button class="btn" id="go" data-i18n="go"></button>
+<button class="btn ghost" id="rnd" data-i18n="rnd"></button>
 </div>
 </div>
-<div class="card"><h2>Content-based</h2><p class="note" style="margin:-4px 0 6px">Matches the genres this viewer likes</p><div id="recs"></div></div>
-<div class="card"><h2>Collaborative filtering</h2><p class="note" style="margin:-4px 0 6px">Viewers with similar taste also liked…</p><div id="recsCF"></div></div>
-<div class="card"><h2 id="ratedTitle">Series this viewer rated</h2><ul class="rated" id="rated"></ul></div>
+<div class="card"><h2 data-i18n="cbT"></h2><p class="note" style="margin:-4px 0 6px" data-i18n="cbN"></p><div id="recs"></div></div>
+<div class="card"><h2 data-i18n="cfT"></h2><p class="note" style="margin:-4px 0 6px" data-i18n="cfN"></p><div id="recsCF"></div></div>
+<div class="card"><h2 id="ratedTitle"></h2><ul class="rated" id="rated"></ul></div>
 </section>
 
 <section class="panel" id="p2">
 <div class="card">
-<h2>How much do you like each genre? (0–5)</h2>
+<h2 data-i18n="how"></h2>
 <div id="sliders"></div>
-<p class="note">Cold start: a new viewer has no ratings, so only the content-based part can be used.</p>
+<p class="note" data-i18n="cold"></p>
 </div>
-<div class="card"><h2>Top 5 for you</h2><div id="recs2"></div></div>
+<div class="card"><h2 data-i18n="top5"></h2><div id="recs2"></div></div>
 </section>
 
 <section class="panel" id="p3">
 <div class="card">
-<h2>Offline evaluation (5 random splits)</h2>
+<h2 data-i18n="evalT"></h2>
 <div class="tw"><table>
-<tr><th>Model</th><th>P@5</th><th>R@5</th><th>Hit@5</th><th>Cov.</th></tr>
-<tr class="best"><td>Content-based</td><td>0.196</td><td>0.698</td><td>0.776</td><td>100%</td></tr>
-<tr><td>Item-CF</td><td>0.169</td><td>0.614</td><td>0.703</td><td>100%</td></tr>
+<tr><th data-i18n="model"></th><th>P@5</th><th>R@5</th><th>Hit@5</th><th>Cov.</th></tr>
+<tr class="best"><td data-i18n="cbT"></td><td>0.196</td><td>0.698</td><td>0.776</td><td>100%</td></tr>
+<tr><td data-i18n="cfT"></td><td>0.169</td><td>0.614</td><td>0.703</td><td>100%</td></tr>
 </table></div>
-<p class="note">25% of each viewer's ratings hidden; relevant = hidden rating ≥ 4. Highest possible P@5 is 0.284. Data: 30 real series, 200 synthetic viewers, 2,205 ratings.</p>
+<p class="note" data-i18n="evalN"></p>
 </div>
 </section>
 </main>
@@ -170,6 +179,40 @@ function explain(u, j) {
   return liked.map(i => [S[j][i], i]).sort((a, b) => b[0] - a[0]).slice(0, 2).filter(([s]) => s > 0).map(([, i]) => SERIES[i][1]);
 }
 
+
+// ---- Languages: English / Arabic ----
+const T = {
+  en: {kicker:'CSC 387 · AI Project', title:'TV Series Recommender', sub:'Two methods: content-based vs item-based collaborative filtering',
+       tab1:'Existing viewer', tab2:'New viewer', tab3:'Results', pick:'Pick a viewer (0–199)', go:'Recommend', rnd:'Random',
+       cbT:'Content-based', cbN:'Matches the genres this viewer likes', cfT:'Collaborative filtering', cfN:'Viewers with similar taste also liked…',
+       rated:(u,n)=>`Series viewer ${u} rated (${n})`, how:'How much do you like each genre? (0–5)',
+       cold:'Cold start: a new viewer has no ratings, so only the content-based method can be used.', top5:'Top 5 for you',
+       evalT:'Offline evaluation (5 random splits)', model:'Model',
+       evalN:"25% of each viewer's ratings hidden; relevant = hidden rating ≥ 4. Highest possible P@5 is 0.284. Data: 30 real series, 200 synthetic viewers, 2,205 ratings.",
+       genres:'Genres: ', because:'Because you liked ', match:'Match ', moveOne:'Move at least one slider above 0.', sep:', '},
+  ar: {kicker:'CSC 387 · مشروع ذكاء اصطناعي', title:'نظام توصيات المسلسلات', sub:'طريقتان: التوصية حسب المحتوى مقابل التصفية التعاونية',
+       tab1:'مشاهد حالي', tab2:'مشاهد جديد', tab3:'النتائج', pick:'اختر مشاهداً (0–199)', go:'اقترح', rnd:'عشوائي',
+       cbT:'حسب المحتوى', cbN:'يطابق الأنواع اللي يحبها هذا المشاهد', cfT:'التصفية التعاونية', cfN:'مشاهدون ذوقهم قريب منه حبوا أيضاً…',
+       rated:(u,n)=>`المسلسلات اللي قيّمها المشاهد ${u} (${n})`, how:'قد إيش تحب كل نوع؟ (0–5)',
+       cold:'البداية الباردة: المشاهد الجديد ما عنده تقييمات، فنستخدم طريقة المحتوى بس.', top5:'أفضل 5 لك',
+       evalT:'التقييم (5 تقسيمات عشوائية)', model:'الطريقة',
+       evalN:'أخفينا 25% من تقييمات كل مشاهد؛ المسلسل يُحسب صحيحاً إذا تقييمه المخفي 4 أو أكثر. أعلى دقة ممكنة P@5 هي 0.284. البيانات: 30 مسلسلاً حقيقياً، 200 مشاهد وهمي، 2,205 تقييمات.',
+       genres:'الأنواع: ', because:'لأنك حبيت ', match:'التطابق ', moveOne:'حرّك مؤشراً واحداً على الأقل فوق الصفر.', sep:'، '}
+};
+const GENRE_AR = {Drama:'دراما', Comedy:'كوميديا', Crime:'جريمة', Thriller:'تشويق', 'Sci-Fi':'خيال علمي', Fantasy:'فانتازيا', Action:'أكشن', Romance:'رومانسي'};
+const TITLE_AR = {'Breaking Bad':'بريكنج باد','Better Call Saul':'بيتر كول سول','The Sopranos':'ذا سوبرانوز','Narcos':'ناركوس',
+  'Money Heist':'لا كاسا دي بابيل','Peaky Blinders':'بيكي بلايندرز','Sherlock':'شيرلوك','True Detective':'ترو ديتكتيف','Mindhunter':'مايندهنتر',
+  'Dark':'دارك','Stranger Things':'سترينجر ثينجز','Black Mirror':'بلاك ميرور','Westworld':'ويست وورلد','The Expanse':'ذا إكسبانس',
+  'Severance':'سيفيرانس','Game of Thrones':'صراع العروش','The Witcher':'ذا ويتشر','House of the Dragon':'آل التنين','Arcane':'آركين',
+  'The Mandalorian':'ذا ماندالوريان','Vikings':'الفايكنج','Resurrection: Ertugrul':'قيامة أرطغرل','The Boys':'ذا بويز','Friends':'فريندز',
+  'The Office':'ذا أوفيس','Brooklyn Nine-Nine':'بروكلين ناين-ناين','Tash Ma Tash':'طاش ما طاش','Crash Landing on You':'الهبوط الاضطراري للحب',
+  'Bridgerton':'بريدجرتون','Al Hayba':'الهيبة'};
+let LANG = 'en';
+try { const s = localStorage.getItem('lang'); if (s === 'ar' || s === 'en') LANG = s; } catch (e) {}
+const t = k => T[LANG][k];
+const gName = g => LANG === 'ar' ? (GENRE_AR[g] || g) : g;
+const sName = title => LANG === 'ar' ? (TITLE_AR[title] || title) : title;
+
 // ---- UI ----
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -187,25 +230,25 @@ function renderViewer() {
   const bw = (list, s) => { const b = list[0] ? list[0][0] : 1; return Math.max(0, Math.round(100 * s / (b || 1))); };
   $('recs').innerHTML = cb.map(([s, j], i) => {
     const g = cbExplain(u, j);
-    return recRow(i, SERIES[j][1], g.length ? 'Genres: ' + g.join(', ') : '', bw(cb, s));
+    return recRow(i, sName(SERIES[j][1]), g.length ? t('genres') + g.map(gName).join(t('sep')) : '', bw(cb, s));
   }).join('');
   $('recsCF').innerHTML = cf.map(([s, j], i) => {
     const why = explain(u, j);
-    return recRow(i, SERIES[j][1], why.length ? 'Because you liked ' + why.map(esc).join(', ') : '', bw(cf, s));
+    return recRow(i, sName(SERIES[j][1]), why.length ? t('because') + why.map(x => esc(sName(x))).join(t('sep')) : '', bw(cf, s));
   }).join('');
   const rated = R[u].map((x, i) => [x, i]).filter(([x]) => x > 0).sort((a, b) => b[0] - a[0]);
-  $('ratedTitle').textContent = `Series viewer ${u} rated (${rated.length})`;
-  $('rated').innerHTML = rated.map(([x, i]) => `<li><span>${esc(SERIES[i][1])}</span>${stars(x)}</li>`).join('');
+  $('ratedTitle').textContent = t('rated')(u, rated.length);
+  $('rated').innerHTML = rated.map(([x, i]) => `<li><span>${esc(sName(SERIES[i][1]))}</span>${stars(x)}</li>`).join('');
 }
 
 const defaults = {Crime: 5, Thriller: 4, Action: 2};
-$('sliders').innerHTML = TAGS.map((t, i) => `<div class="slider"><label for="t${i}">${t}</label><input type="range" id="t${i}" min="0" max="5" step="1" value="${defaults[t] || 0}"><output id="o${i}">${defaults[t] || 0}</output></div>`).join('');
+$('sliders').innerHTML = TAGS.map((g, i) => `<div class="slider"><label for="t${i}" id="lab${i}">${g}</label><input type="range" id="t${i}" min="0" max="5" step="1" value="${defaults[g] || 0}"><output id="o${i}">${defaults[g] || 0}</output></div>`).join('');
 function renderNew() {
-  const p = TAGS.map((t, i) => { const v = +$('t' + i).value; $('o' + i).textContent = v; return v; });
-  if (norm(p) === 0) { $('recs2').innerHTML = '<p class="note">Move at least one slider above 0.</p>'; return; }
+  const p = TAGS.map((g, i) => { const v = +$('t' + i).value; $('o' + i).textContent = v; return v; });
+  if (norm(p) === 0) { $('recs2').innerHTML = `<p class="note">${t('moveOne')}</p>`; return; }
   const s = scoresFromProfile(p);
   const top = s.map((v, j) => [v, j]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 5);
-  $('recs2').innerHTML = top.map(([v, j], i) => `<div class="rec"><div class="n">${i + 1}</div><div style="flex:1"><div class="t">${esc(SERIES[j][1])}</div><div class="why">Match ${v.toFixed(2)}</div><div class="bar"><i style="width:${Math.round(100 * v)}%"></i></div></div></div>`).join('');
+  $('recs2').innerHTML = top.map(([v, j], i) => `<div class="rec"><div class="n">${i + 1}</div><div style="flex:1"><div class="t">${esc(sName(SERIES[j][1]))}</div><div class="why">${t('match')}<span class="ltr">${v.toFixed(2)}</span></div><div class="bar"><i style="width:${Math.round(100 * v)}%"></i></div></div></div>`).join('');
 }
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
@@ -215,8 +258,21 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 $('go').onclick = renderViewer;
 $('uid').addEventListener('keydown', e => { if (e.key === 'Enter') renderViewer(); });
 $('rnd').onclick = () => { $('uid').value = Math.floor(Math.random() * NU); renderViewer(); };
-TAGS.forEach((t, i) => $('t' + i).oninput = renderNew);
-renderViewer(); renderNew();
+TAGS.forEach((g, i) => $('t' + i).oninput = renderNew);
+
+function applyLang(l) {
+  LANG = l;
+  try { localStorage.setItem('lang', l); } catch (e) {}
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  TAGS.forEach((g, i) => { $('lab' + i).textContent = gName(g); });
+  renderViewer(); renderNew();
+}
+document.querySelectorAll('.lang button').forEach(b => b.onclick = () => applyLang(b.dataset.l));
+applyLang(LANG);
 </script>
 </body>
 </html>
