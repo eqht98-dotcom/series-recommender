@@ -27,4 +27,4 @@ python main.py                   # interactive demo
 The highest possible P@5 on these test sets is 0.284 (viewers have only ~1.4 relevant hidden series on average).
 
 ## Web demo
-`web/index.html` runs the same two recommenders in the browser (no install needed): open it and pick a viewer, or set your own genre tastes.
+`docs/index.html` runs the same two recommenders in the browser (no install needed): open it and pick a viewer, or set your own genre tastes.
