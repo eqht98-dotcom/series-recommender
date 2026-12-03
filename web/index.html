@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Series Recommender – Live Demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+:root{--ink:#17202C;--paper:#F4F1EA;--paper2:#E8E3D8;--accent:#D9652B;--blue:#2F5F8F;--muted:#5A6472;--card:#FFFFFF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.45}
+header{background:var(--ink);color:var(--paper);padding:22px 20px 18px}
+.kicker{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 6px}
+h1{font-family:"Space Grotesk",sans-serif;font-size:28px;margin:0 0 4px;line-height:1.1}
+header p.sub{margin:0;color:#B9C1CB;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:6px;background:var(--paper2);padding:4px;border-radius:10px;margin-bottom:16px}
+.tabs button{flex:1;border:0;background:transparent;padding:10px 6px;border-radius:8px;font:600 14px Inter,sans-serif;color:var(--muted);cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-family:"Space Grotesk",sans-serif;font-size:19px;margin:0 0 10px}
+.row{display:flex;gap:10px;align-items:center}
+input[type=number]{width:90px;font:600 18px Inter;padding:8px 10px;border:2px solid var(--paper2);border-radius:8px}
+.btn{border:0;background:var(--accent);color:#fff;font:600 15px Inter;padding:10px 16px;border-radius:8px;cursor:pointer}
+.btn.ghost{background:var(--paper2);color:var(--ink)}
+.rated{list-style:none;margin:0;padding:0}
+.rated li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--paper2);font-size:14px}
+.stars{color:var(--accent);letter-spacing:1px;white-space:nowrap}
+.stars .off{color:#D5CFC2}
+.rec{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--paper2)}
+.rec:last-child{border-bottom:0}
+.rec .n{font:700 22px "Space Grotesk";color:var(--accent);width:22px;flex:none}
+.rec .t{font-weight:600}
+.rec .code{color:var(--muted);font-weight:500;font-size:13px}
+.rec .why{font-size:13px;color:var(--muted);margin-top:2px}
+.bar{height:6px;background:var(--paper2);border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+.slider{display:grid;grid-template-columns:76px 1fr 24px;gap:10px;align-items:center;padding:6px 0}
+.slider label{font-weight:600;font-size:14px}
+.slider output{font:700 16px "Space Grotesk";text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.note{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--ink);color:var(--paper);text-align:left;padding:8px;font-weight:600}
+td{padding:8px;border-bottom:1px solid var(--paper2)}
+tr.best td{background:#FBE7DA;font-weight:600}
+.tw{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+<p class="kicker">CSC 387 · AI Project</p>
+<h1>TV Series Recommender</h1>
+<p class="sub">Two methods: content-based vs item-based collaborative filtering</p>
+</header>
+<main>
+<div class="tabs" role="tablist">
+<button class="on" data-p="p1">Existing viewer</button>
+<button data-p="p2">New viewer</button>
+<button data-p="p3">Results</button>
+</div>
+
+<section class="panel on" id="p1">
+<div class="card">
+<h2>Pick a viewer (0–199)</h2>
+<div class="row">
+<input type="number" id="uid" min="0" max="199" value="0" inputmode="numeric">
+<button class="btn" id="go">Recommend</button>
+<button class="btn ghost" id="rnd">Random</button>
+</div>
+</div>
+<div class="card"><h2>Content-based</h2><p class="note" style="margin:-4px 0 6px">Matches the genres this viewer likes</p><div id="recs"></div></div>
+<div class="card"><h2>Collaborative filtering</h2><p class="note" style="margin:-4px 0 6px">Viewers with similar taste also liked…</p><div id="recsCF"></div></div>
+<div class="card"><h2 id="ratedTitle">Series this viewer rated</h2><ul class="rated" id="rated"></ul></div>
+</section>
+
+<section class="panel" id="p2">
+<div class="card">
+<h2>How much do you like each genre? (0–5)</h2>
+<div id="sliders"></div>
+<p class="note">Cold start: a new viewer has no ratings, so only the content-based part can be used.</p>
+</div>
+<div class="card"><h2>Top 5 for you</h2><div id="recs2"></div></div>
+</section>
+
+<section class="panel" id="p3">
+<div class="card">
+<h2>Offline evaluation (5 random splits)</h2>
+<div class="tw"><table>
+<tr><th>Model</th><th>P@5</th><th>R@5</th><th>Hit@5</th><th>Cov.</th></tr>
+<tr class="best"><td>Content-based</td><td>0.196</td><td>0.698</td><td>0.776</td><td>100%</td></tr>
+<tr><td>Item-CF</td><td>0.169</td><td>0.614</td><td>0.703</td><td>100%</td></tr>
+</table></div>
+<p class="note">25% of each viewer's ratings hidden; relevant = hidden rating ≥ 4. Highest possible P@5 is 0.284. Data: 30 real series, 200 synthetic viewers, 2,205 ratings.</p>
+</div>
+</section>
+</main>
+
+<script>
+const DATA = {"tags":["Drama","Comedy","Crime","Thriller","Sci-Fi","Fantasy","Action","Romance"],"courses":[["S01","Breaking Bad",{"Crime":1.0,"Drama":0.9,"Thriller":0.6}],["S02","Better Call Saul",{"Crime":0.8,"Drama":0.9,"Comedy":0.3}],["S03","The Sopranos",{"Crime":1.0,"Drama":0.9}],["S04","Narcos",{"Crime":1.0,"Drama":0.6,"Action":0.5}],["S05","Money Heist",{"Crime":0.9,"Thriller":0.8,"Action":0.6}],["S06","Peaky Blinders",{"Crime":0.9,"Drama":0.7,"Action":0.4}],["S07","Sherlock",{"Crime":0.7,"Thriller":0.8}],["S08","True Detective",{"Crime":0.9,"Thriller":0.8,"Drama":0.5}],["S09","Mindhunter",{"Crime":0.9,"Thriller":0.7,"Drama":0.5}],["S10","Dark",{"Sci-Fi":0.9,"Thriller":0.8,"Drama":0.5}],["S11","Stranger Things",{"Sci-Fi":0.8,"Fantasy":0.5,"Thriller":0.5}],["S12","Black Mirror",{"Sci-Fi":1.0,"Thriller":0.6,"Drama":0.4}],["S13","Westworld",{"Sci-Fi":1.0,"Drama":0.5,"Action":0.4}],["S14","The Expanse",{"Sci-Fi":1.0,"Action":0.6,"Drama":0.4}],["S15","Severance",{"Sci-Fi":0.8,"Thriller":0.7,"Comedy":0.3}],["S16","Game of Thrones",{"Fantasy":1.0,"Drama":0.7,"Action":0.7}],["S17","The Witcher",{"Fantasy":1.0,"Action":0.8}],["S18","House of the Dragon",{"Fantasy":1.0,"Drama":0.8}],["S19","Arcane",{"Fantasy":0.8,"Action":0.7,"Sci-Fi":0.4}],["S20","The Mandalorian",{"Sci-Fi":0.8,"Action":0.9}],["S21","Vikings",{"Action":0.9,"Drama":0.7}],["S22","Resurrection: Ertugrul",{"Action":0.9,"Drama":0.8}],["S23","The Boys",{"Action":0.9,"Comedy":0.5,"Sci-Fi":0.4}],["S24","Friends",{"Comedy":1.0,"Romance":0.6}],["S25","The Office",{"Comedy":1.0}],["S26","Brooklyn Nine-Nine",{"Comedy":1.0,"Crime":0.4}],["S27","Tash Ma Tash",{"Comedy":1.0,"Drama":0.3}],["S28","Crash Landing on You",{"Romance":1.0,"Comedy":0.5,"Drama":0.5}],["S29","Bridgerton",{"Romance":1.0,"Drama":0.7}],["S30","Al Hayba",{"Drama":0.8,"Crime":0.7,"Romance":0.5,"Action":0.5}]],"R":[[0,3,0,0,0,5,0,0,0,0,2,3,0,3,0,0,3,0,4,0,0,5,4,2,1,0,0,3,0,4],[0,0,0,0,2,2,0,0,0,0,0,0,0,0,4,0,1,0,2,0,0,2,4,0,4,3,0,0,0,0],[0,0,0,2,0,2,0,0,0,0,2,0,2,3,2,3,3,0,0,0,3,3,0,0,0,0,0,0,0,0],[4,4,3,3,1,0,0,0,0,4,0,0,3,0,2,0,0,3,0,1,2,0,1,0,0,0,0,0,4,0],[2,3,0,1,0,2,0,3,3,4,0,4,0,4,3,0,0,0,0,0,0,0,2,2,0,0,0,2,3,0],[3,0,3,4,3,4,3,0,0,0,0,0,0,2,0,2,0,0,2,0,0,0,3,3,3,0,0,0,2,0],[0,3,3,3,0,0,0,2,0,0,0,0,3,0,3,3,0,3,0,0,0,3,4,0,5,5,5,0,0,0],[0,1,0,2,0,0,0,0,0,0,0,0,2,0,0,0,0,1,1,0,0,0,2,0,0,3,4,4,3,3],[0,0,0,3,3,3,0,2,0,0,2,0,0,0,0,0,0,0,3,3,4,4,3,0,1,3,2,0,0,4],[0,0,0,0,0,2,2,0,0,0,3,0,2,0,2,0,5,0,2,0,0,0,0,4,0,0,0,3,3,0],[2,0,0,2,0,0,0,1,0,2,0,0,0,0,0,0,0,0,5,0,0,0,3,0,0,1,0,0,0,3],[0,0,0,0,3,0,1,0,0,3,0,0,0,0,0,0,5,0,5,0,4,3,0,0,1,0,0,0,0,0],[0,0,0,2,2,0,0,0,2,3,0,0,1,0,1,1,0,0,0,0,1,2,0,0,0,0,0,0,4,0],[0,4,0,4,0,0,0,0,2,0,0,0,3,3,0,0,0,0,0,3,0,1,2,1,0,2,0,2,0,0],[0,0,3,2,3,3,0,0,0,1,2,2,0,2,0,2,0,0,0,0,0,0,2,0,0,3,0,4,0,4],[1,0,0,1,0,2,3,0,0,2,2,2,0,1,3,2,0,0,2,0,0,0,0,0,0,0,0,0,2,0],[4,3,3,4,0,0,0,4,4,0,1,2,0,0,2,0,0,0,0,0,0,1,2,1,0,0,0,0,2,3],[0,0,0,2,0,0,2,0,0,2,3,3,0,3,0,0,0,0,0,0,3,0,4,0,0,1,0,0,0,2],[0,0,0,0,0,2,0,0,2,2,2,2,0,0,0,0,0,2,0,3,0,3,0,4,0,0,0,5,4,0],[0,3,0,1,0,0,0,1,0,0,4,4,4,5,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0],[2,3,2,0,1,3,1,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,3,0,0,0,3,0,0],[3,4,0,0,3,3,0,0,4,0,0,2,0,0,0,2,0,0,2,0,0,1,3,4,0,0,3,0,0,3],[3,0,3,0,0,0,0,0,0,2,2,0,0,4,0,0,0,0,3,0,0,0,2,0,0,0,1,0,0,4],[0,0,0,0,0,0,0,0,4,4,2,0,0,0,3,2,2,0,0,0,3,0,0,0,0,0,2,0,0,3],[0,0,0,1,0,0,5,5,0,0,3,3,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,2,0],[0,0,4,4,5,4,0,5,5,0,2,0,0,0,0,0,0,0,0,0,0,0,3,3,0,4,0,2,1,0],[0,2,0,0,1,0,1,0,0,0,0,1,0,0,1,0,1,0,3,0,3,0,0,0,0,0,0,1,0,0],[0,0,3,0,2,3,2,0,0,5,5,4,0,5,0,0,2,2,4,0,3,0,0,0,0,0,3,0,2,0],[2,0,0,1,1,0,1,2,2,2,2,0,0,0,0,0,3,0,3,0,0,1,0,0,0,2,1,0,0,0],[4,0,5,0,0,4,3,4,0,3,0,2,2,0,0,0,0,2,0,1,0,0,0,3,2,4,0,4,0,0],[0,2,0,2,0,0,0,0,0,4,4,4,5,5,4,0,0,0,0,4,2,0,4,0,0,3,0,0,0,3],[0,0,2,0,3,2,3,3,3,0,5,5,4,0,4,0,0,0,0,4,3,0,0,0,0,1,0,0,0,0],[4,2,0,0,0,3,0,4,0,4,0,0,0,2,4,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0],[4,5,4,0,0,3,0,3,0,0,1,0,0,0,0,3,0,0,0,0,3,0,0,4,4,0,5,3,2,4],[0,0,4,0,5,4,0,4,4,2,0,0,0,0,0,3,0,0,3,3,3,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,2,0,0,2,0,0,1,0,1,0,0,0,1,2,2,0,0,0,0,4,0,4,0,2,1],[0,2,0,3,3,0,4,0,0,4,5,4,0,4,5,0,0,0,0,0,0,0,0,1,0,0,0,2,0,3],[0,0,3,2,2,0,2,0,0,2,0,0,4,0,4,0,0,0,4,3,0,0,3,1,0,0,0,2,2,2],[0,0,2,0,0,0,0,2,0,0,1,0,0,0,0,0,0,0,2,2,0,2,0,0,0,4,5,3,2,0],[0,2,2,2,0,0,0,2,0,0,0,0,5,5,5,3,0,3,0,0,0,0,0,0,0,0,1,0,0,2],[0,0,0,3,0,2,2,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,5,5,0,1,0],[0,0,0,0,4,0,0,3,1,3,3,4,0,3,3,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,1,2,1,0,0,1,0,0,0,3,0,0,0,0,0,0,0,0,3,2,3],[2,0,0,0,0,3,3,0,0,2,0,3,0,0,0,0,0,2,0,0,0,0,0,0,4,4,0,0,0,3],[0,0,0,3,3,3,3,3,3,0,2,0,0,0,2,2,0,0,0,0,0,0,0,3,0,3,0,4,3,4],[0,0,0,0,0,3,3,2,0,0,0,0,3,0,0,5,0,3,0,3,5,4,4,0,0,0,0,3,3,4],[3,4,4,0,0,4,1,3,0,0,0,2,0,0,0,3,0,0,0,0,0,0,3,1,0,0,3,3,2,0],[0,5,0,5,0,5,0,4,0,3,2,0,3,0,0,2,0,3,0,0,3,0,2,2,0,4,3,0,0,0],[0,0,0,0,0,0,4,0,0,0,0,4,4,4,3,0,3,0,0,0,4,4,0,1,0,0,0,2,0,0],[0,0,0,4,0,5,2,4,4,0,0,3,0,3,0,4,0,4,0,0,0,5,0,0,0,2,0,3,4,5],[4,4,0,5,5,5,3,0,0,2,0,0,0,2,0,0,0,2,0,0,0,2,0,0,0,3,0,0,0,0],[1,2,0,0,1,0,0,1,0,0,1,0,1,0,0,1,2,1,0,0,2,0,2,3,0,2,2,0,0,0],[0,0,2,0,0,1,3,0,0,4,3,0,3,3,0,0,0,0,0,0,2,1,0,0,1,0,0,1,1,0],[3,4,0,4,0,0,4,4,0,0,2,2,0,2,0,0,4,0,0,4,0,0,0,0,0,3,0,0,0,0],[2,3,0,0,0,0,2,0,0,0,0,4,4,0,4,0,3,2,0,0,0,0,0,0,0,4,0,3,0,2],[0,0,0,0,0,0,2,2,0,1,0,0,3,3,0,0,2,0,0,0,1,0,0,4,5,0,0,4,0,0],[0,3,0,2,0,0,2,2,2,4,0,0,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[3,4,3,0,0,0,3,3,0,0,3,0,2,3,2,0,3,4,0,0,0,2,2,0,0,3,0,0,0,0],[0,3,3,2,0,0,0,0,3,0,0,0,0,4,4,0,2,0,0,0,2,0,0,2,0,0,0,0,0,0],[0,2,1,1,0,0,0,2,0,3,0,3,4,3,0,0,0,0,0,2,0,1,0,3,0,2,0,4,3,0],[0,0,0,0,3,0,0,0,0,0,0,0,0,0,3,1,0,2,0,0,0,3,2,2,0,0,1,0,0,0],[1,2,0,0,0,0,0,0,0,0,0,1,2,0,2,1,1,1,0,1,0,1,3,0,4,0,4,3,0,0],[0,0,2,0,0,2,0,0,0,0,1,0,2,0,0,0,0,0,0,2,0,0,0,5,4,0,5,0,0,0],[5,0,3,3,4,4,5,5,5,0,3,3,0,0,3,0,0,2,0,0,0,0,0,0,0,1,1,0,0,0],[0,3,3,3,4,3,3,0,0,0,0,2,0,3,2,3,0,0,0,0,2,4,0,0,0,0,1,1,0,0],[0,0,4,0,0,3,3,4,0,0,0,0,1,0,2,3,4,2,5,0,2,0,0,3,0,3,0,0,0,0],[3,4,0,4,2,3,0,3,0,0,0,0,3,2,1,3,0,0,0,1,4,0,0,0,1,0,0,0,3,0],[0,0,0,0,0,2,0,2,4,3,4,0,3,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,2,0],[5,3,4,0,3,0,0,0,0,0,0,0,0,0,3,0,2,0,0,2,0,3,0,2,1,2,0,2,0,0],[0,0,0,0,0,0,4,0,3,0,0,0,4,0,0,0,0,0,0,0,0,1,3,2,1,3,0,3,0,0],[0,0,0,0,0,0,0,0,2,0,3,0,0,3,0,0,4,1,0,5,0,4,5,3,3,3,0,0,0,3],[0,0,0,4,0,0,3,5,0,5,0,0,0,4,0,3,0,0,2,0,3,0,2,0,0,2,2,0,3,4],[4,0,0,4,2,0,0,0,3,0,2,2,4,0,0,0,0,0,0,0,0,4,0,3,2,0,0,4,0,0],[0,0,2,3,0,0,0,0,0,3,0,0,0,0,0,1,0,0,0,4,4,0,0,0,0,2,0,2,0,0],[0,0,2,0,0,0,0,0,0,0,0,2,0,0,2,4,4,0,3,0,1,0,0,0,1,0,0,3,0,1],[0,0,1,0,0,0,0,1,0,5,0,0,3,0,0,0,0,0,3,3,0,0,0,0,0,0,0,2,2,1],[0,0,1,1,0,0,0,0,0,0,2,3,3,3,0,1,0,0,1,0,1,0,0,3,4,0,0,2,0,0],[0,0,3,0,2,0,2,0,0,0,0,0,0,1,2,0,0,0,0,0,0,2,3,0,0,0,0,3,0,3],[0,0,3,0,0,0,1,0,2,0,0,0,2,3,0,0,0,2,1,0,4,0,0,0,0,0,2,0,0,0],[0,0,0,1,0,0,0,0,0,4,3,3,0,0,0,0,0,2,2,0,0,0,0,0,4,0,0,0,1,0],[0,0,2,0,0,0,4,0,2,0,0,0,0,1,0,2,0,0,0,0,1,0,0,0,2,3,0,0,0,3],[0,3,0,0,3,0,3,4,0,5,3,0,0,0,0,0,2,3,0,0,0,0,0,0,4,4,0,0,0,0],[3,0,0,0,0,2,0,3,0,0,2,3,1,2,0,0,0,0,3,0,0,0,3,0,0,0,0,4,0,3],[0,3,1,0,0,0,2,2,2,3,0,0,3,0,3,0,3,0,0,0,0,0,3,5,5,0,0,0,2,0],[0,0,1,0,0,2,0,0,0,0,2,0,3,0,0,0,0,0,2,3,2,0,0,3,1,0,2,5,0,4],[2,3,0,4,0,4,0,3,0,0,0,3,0,0,0,3,0,0,0,5,5,0,0,0,1,0,0,0,2,4],[4,0,4,4,0,0,0,0,3,4,0,0,0,0,0,0,0,4,0,0,4,3,0,3,0,0,0,0,0,0],[0,0,0,2,0,0,0,0,0,0,2,1,1,0,0,0,0,0,0,0,1,2,0,0,0,4,5,4,0,0],[4,0,4,0,0,0,4,4,0,0,0,2,0,1,0,0,3,3,3,0,0,0,2,0,0,0,0,0,0,0],[5,3,4,3,0,0,5,0,0,0,3,0,3,0,4,2,0,0,2,0,2,2,0,0,2,0,0,1,0,0],[3,0,3,4,0,0,0,3,3,0,3,0,0,3,2,0,4,0,4,3,2,0,0,0,0,0,2,1,0,0],[0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,4,0,3,0,0,0,0,1,0,0,1,1,0,0,0],[3,3,3,0,0,4,0,2,0,3,0,2,0,4,0,0,0,3,3,0,0,5,0,0,0,0,3,0,0,4],[0,0,0,0,0,0,0,0,0,0,0,0,0,3,1,0,4,4,4,2,2,3,0,0,0,1,2,0,4,0],[0,0,4,4,0,0,0,5,0,2,0,2,2,0,0,3,0,0,0,0,2,1,0,0,0,3,0,2,0,4],[0,0,0,0,5,0,5,5,0,0,3,3,2,0,4,0,0,2,0,0,0,1,0,2,2,0,2,2,0,4],[5,4,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,3,2,0,2,4],[0,0,0,0,0,0,3,0,0,0,3,0,0,3,3,0,2,0,2,0,0,0,0,0,1,2,0,0,0,4],[0,2,2,0,5,0,4,0,4,5,3,0,0,0,5,0,0,0,0,0,3,0,0,0,0,2,0,2,0,0],[3,3,3,3,3,4,0,3,0,0,4,0,4,4,3,0,0,2,0,3,0,0,0,0,0,3,0,0,0,0],[0,0,0,0,3,4,0,2,2,0,0,0,0,0,2,0,0,0,4,0,0,4,5,0,0,0,0,0,0,3],[0,4,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,3,0,0,2,4,5,0,5,4,0,4,3],[3,0,0,0,0,2,2,3,0,5,0,5,0,0,0,0,3,3,0,0,0,2,0,0,1,0,0,0,2,0],[0,2,0,0,0,0,0,0,2,0,0,4,4,0,4,0,2,2,2,2,1,1,0,0,0,0,0,0,2,0],[3,2,0,0,0,2,0,3,0,0,0,3,1,0,4,0,0,0,0,0,0,0,0,4,3,0,3,2,1,1],[0,0,0,0,0,0,0,2,0,0,5,0,4,0,4,1,2,0,3,0,0,0,0,3,0,2,0,2,0,0],[0,2,0,3,0,0,0,3,0,3,0,0,3,0,0,0,0,3,0,3,5,0,0,0,0,0,0,0,2,3],[4,4,0,4,4,0,3,0,3,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4],[0,0,0,1,0,0,0,2,2,0,5,4,0,4,0,2,0,2,4,4,0,0,2,0,0,0,1,0,2,0],[4,0,4,4,4,0,3,0,4,2,0,0,0,0,0,2,0,2,0,2,0,0,3,2,0,0,0,2,0,3],[0,0,0,2,0,0,0,0,0,0,2,0,0,0,0,0,4,4,4,0,1,1,1,0,2,0,1,2,0,0],[2,3,1,0,0,0,0,0,0,2,0,0,0,2,0,2,2,2,0,0,0,0,0,4,5,5,0,0,0,0],[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,1,0,2,0,1,0,1,3,1,0,0,3,0,2],[4,4,4,0,2,3,0,0,0,3,0,0,4,0,0,3,0,4,0,0,4,4,0,1,0,0,0,0,0,5],[1,2,1,0,0,1,0,1,0,0,0,0,1,0,0,0,3,3,0,0,0,0,0,0,3,3,0,0,0,0],[2,2,2,0,1,1,0,2,0,0,0,2,0,0,0,0,0,0,0,2,1,0,0,4,0,0,0,4,3,4],[0,5,0,0,3,0,0,0,0,0,3,0,0,0,0,4,0,4,0,0,0,4,0,3,2,0,2,4,4,0],[0,0,0,0,0,0,0,0,2,0,4,0,0,3,0,4,0,0,4,2,0,0,0,0,0,0,0,2,0,1],[0,0,0,0,3,0,1,0,0,0,1,0,0,0,0,0,0,2,0,2,0,0,0,4,4,0,0,2,0,0],[4,0,0,0,5,0,4,5,0,0,0,3,0,0,0,1,2,0,0,0,2,0,0,0,0,0,0,0,0,0],[1,0,0,1,0,0,0,0,0,0,1,1,0,0,1,2,0,1,1,0,0,0,1,0,0,0,0,5,0,3],[0,0,0,0,1,0,0,0,2,1,1,0,0,0,0,2,0,0,0,0,0,1,0,0,0,3,0,5,0,3],[0,0,1,2,0,0,0,3,2,0,0,3,1,0,0,2,0,0,0,2,1,0,0,2,4,4,4,0,0,0],[2,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,4,2,2,0,0,1,0,0,0,0,0,2],[0,0,0,0,1,0,0,2,1,2,0,0,0,0,0,4,3,0,0,0,1,0,0,2,0,0,0,4,3,2],[0,0,0,0,1,0,0,2,0,2,0,3,4,3,0,0,0,0,0,4,0,0,0,0,0,0,2,4,0,0],[0,0,2,2,3,0,4,3,0,3,3,3,0,0,0,3,0,0,2,0,0,0,2,0,0,2,0,2,0,0],[0,0,1,0,3,2,0,2,0,3,3,4,2,2,0,0,0,0,0,0,0,0,3,0,4,0,0,0,0,0],[0,1,1,0,1,0,0,1,1,0,1,0,0,0,0,0,1,0,0,0,0,0,2,0,0,2,0,0,0,0],[3,0,3,0,0,0,2,0,0,0,0,2,1,2,0,0,3,5,3,0,0,0,0,0,0,0,0,0,0,0],[0,3,0,0,0,0,2,0,0,0,0,0,0,1,2,2,2,0,2,0,1,0,0,4,4,4,0,0,0,0],[4,4,4,5,0,0,0,3,0,3,0,0,3,0,0,0,0,0,0,0,0,4,0,0,2,0,0,2,0,0],[0,0,5,0,4,5,5,4,3,1,0,0,1,1,2,1,0,2,0,1,2,0,0,0,0,0,0,0,0,0],[0,0,4,0,0,3,0,0,0,3,2,3,3,2,0,0,0,0,3,2,0,3,0,0,1,0,0,0,4,0],[0,0,0,0,3,2,2,0,2,0,0,4,4,0,0,2,2,2,3,4,0,3,0,2,0,0,0,0,0,2],[0,0,0,0,0,2,0,2,2,0,0,0,0,2,0,0,0,3,0,0,0,0,3,5,4,0,0,0,0,0],[2,2,0,0,0,0,4,0,0,5,0,5,0,4,5,2,0,0,0,0,0,0,0,1,0,0,2,2,0,0],[0,0,0,4,0,0,0,4,0,4,0,0,3,2,3,0,0,4,0,0,0,0,0,0,0,0,0,3,0,3],[4,0,0,0,0,0,5,0,0,0,0,0,0,2,0,2,0,2,2,0,0,0,0,0,3,4,0,0,0,0],[4,3,0,3,4,0,4,5,0,4,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,2,0,3],[4,0,4,5,0,0,4,4,4,0,0,0,0,0,0,0,2,2,0,0,2,2,0,0,0,4,0,0,0,0],[4,5,0,0,2,0,0,3,0,2,0,0,0,3,0,2,0,2,0,0,0,0,0,0,0,0,0,5,4,5],[0,1,0,0,2,1,0,0,1,3,3,0,0,0,3,2,2,0,0,3,0,0,0,0,1,0,2,0,0,0],[0,0,0,4,0,3,2,0,0,2,3,3,4,0,0,0,0,2,0,2,0,0,4,4,3,0,0,0,0,4],[0,2,2,0,0,2,0,0,0,0,0,1,0,0,1,0,0,0,3,0,0,0,0,0,0,2,0,2,0,0],[0,3,2,0,3,0,0,3,0,4,4,5,0,0,0,3,1,0,3,3,2,0,0,0,1,0,2,0,0,0],[0,3,0,0,0,0,0,0,0,2,1,0,2,1,4,2,0,0,1,0,0,0,4,0,0,0,0,0,0,2],[4,0,5,0,0,0,0,4,0,3,1,0,0,0,0,3,0,2,0,0,0,3,0,1,0,0,0,0,3,0],[0,2,0,1,2,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,2,3,3,3,0,0,0,0],[0,2,0,2,0,2,0,0,0,1,0,0,3,2,0,3,0,2,0,4,0,4,5,0,0,3,3,0,0,4],[2,0,2,0,0,0,0,0,1,0,3,0,2,0,2,0,5,4,4,0,1,0,0,3,0,0,1,0,0,3],[0,0,0,0,0,0,3,0,0,0,2,0,3,4,0,4,0,0,0,0,5,5,0,0,2,0,0,0,2,4],[4,3,4,0,4,0,5,0,4,3,0,0,0,2,3,1,0,0,0,0,0,0,2,1,1,0,0,0,0,0],[2,0,0,0,2,0,1,0,3,1,0,0,0,3,0,0,4,0,0,2,3,0,3,0,0,0,2,1,0,0],[0,3,0,2,0,0,0,0,3,0,0,0,0,0,0,0,0,1,0,0,0,0,0,4,2,0,0,5,4,0],[0,3,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,4,0,5,5,4,3,3,0],[0,3,1,0,1,0,0,2,0,0,0,0,1,0,0,0,3,0,0,0,3,0,0,5,5,0,0,0,2,0],[0,0,3,4,0,4,0,0,3,2,0,0,2,0,2,0,0,1,2,0,0,2,0,3,0,2,0,4,3,0],[0,0,2,4,0,4,4,4,0,0,0,3,2,3,0,0,0,2,0,0,0,2,0,0,0,3,0,0,0,0],[0,0,0,0,3,0,3,0,0,4,4,0,0,0,0,0,1,1,3,0,0,0,1,0,0,0,0,0,0,0],[4,4,3,3,0,0,0,0,0,0,0,0,0,2,0,0,3,0,0,0,0,0,0,0,2,3,3,5,5,0],[3,0,0,0,4,0,4,3,4,0,3,0,0,0,0,3,3,0,3,3,0,0,3,1,0,0,0,0,0,2],[5,0,0,4,5,0,3,5,0,3,3,0,2,0,0,0,0,2,0,0,2,0,0,0,0,3,0,0,0,5],[4,3,0,2,4,0,3,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,3,4,0,4,4,3,0,2],[3,0,0,0,4,0,4,4,0,0,4,0,0,2,5,3,0,0,0,2,0,0,3,0,1,2,0,0,0,0],[5,4,4,0,0,3,0,0,4,4,0,0,0,3,0,0,2,5,0,0,0,3,0,1,0,0,0,0,0,4],[3,4,4,0,0,4,0,4,4,0,0,3,0,0,1,0,0,0,2,0,2,3,0,0,0,0,0,0,0,0],[3,1,0,0,0,0,0,0,0,0,1,0,0,4,3,0,4,0,4,3,0,0,0,0,0,2,0,1,0,0],[4,0,4,5,5,0,3,0,4,2,2,2,0,1,0,0,0,0,0,0,0,0,2,0,1,0,0,0,0,4],[0,2,1,0,0,2,4,0,0,4,0,3,0,0,0,0,1,0,0,1,1,0,0,0,4,3,0,0,0,0],[3,3,2,0,0,0,0,3,0,1,0,0,0,0,0,4,0,5,0,2,2,0,0,2,0,0,0,0,0,0],[0,0,2,4,0,0,0,0,4,0,0,1,0,1,1,3,0,2,2,1,2,0,0,0,1,1,0,0,1,0],[0,0,2,0,0,0,0,3,0,4,4,4,4,4,4,2,0,0,3,0,0,0,2,0,0,0,0,3,3,0],[3,0,0,0,3,2,0,3,0,0,0,0,0,0,3,0,0,0,3,2,0,2,2,0,0,0,0,0,0,1],[0,0,2,2,5,0,0,4,0,4,4,4,0,2,5,0,0,0,3,0,0,0,2,1,1,0,2,0,0,0],[0,2,0,3,0,0,0,3,0,0,0,2,0,3,0,4,0,1,0,0,0,4,4,0,0,0,0,0,0,4],[4,3,0,5,0,0,5,0,0,0,0,2,0,0,0,2,0,0,2,0,1,0,2,3,0,0,0,0,2,0],[0,3,1,0,0,0,0,0,2,1,1,0,0,0,0,0,0,0,0,0,2,0,0,0,5,0,3,4,0,0],[3,0,0,0,3,0,3,0,0,0,0,0,4,0,0,3,0,0,0,0,1,0,0,3,0,0,0,0,2,3],[3,0,4,0,0,0,0,3,4,0,0,2,0,0,0,3,0,0,0,0,0,4,0,0,0,0,3,0,0,4],[3,3,3,0,0,3,0,3,3,0,0,0,0,4,5,2,0,2,0,0,0,0,0,0,0,0,2,0,0,3],[0,1,0,0,4,2,5,5,4,2,2,0,0,1,3,0,1,0,0,0,0,0,0,2,0,2,0,1,0,0],[4,0,3,0,0,0,3,0,4,0,0,0,0,2,0,4,0,0,0,0,0,4,2,1,0,2,0,0,0,0],[0,3,0,0,0,0,4,0,4,0,4,0,0,0,0,2,0,2,0,2,0,0,0,3,1,0,2,3,0,0],[0,0,0,0,0,2,1,0,0,0,0,0,1,1,2,0,4,4,3,0,2,2,0,3,0,2,0,3,0,0],[0,4,5,0,2,0,0,4,0,3,0,4,0,0,0,5,0,0,2,3,4,5,0,0,0,0,0,4,0,5],[0,1,1,0,2,0,0,0,1,0,0,2,1,0,0,4,4,4,4,3,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,2,0,0,0,2,0,0,0,3,0,3,0,1,0,2,3,0,1,0,3,0,2],[0,0,0,2,0,0,4,4,0,0,3,2,1,0,0,3,3,0,3,1,0,2,0,0,0,0,2,2,2,0],[1,1,0,2,0,0,0,2,0,0,0,0,0,0,0,3,0,0,3,0,0,0,2,0,2,0,1,0,4,0],[4,0,3,0,0,3,4,0,4,0,0,4,4,0,4,2,0,0,0,0,0,0,0,0,0,0,2,0,0,5],[3,0,2,0,4,3,0,0,3,0,2,2,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,1,0,0,1,1,2,0,0,0,0,2,0,0,0,1,0,0,4,0,3,3,0,0,0],[3,0,0,0,0,0,0,3,0,4,4,5,5,0,0,0,0,0,4,0,0,0,0,0,2,0,0,0,2,3],[0,0,0,0,0,3,0,0,0,0,0,0,2,0,0,4,0,2,0,0,4,3,5,0,2,0,0,0,2,3],[0,0,0,3,0,0,4,3,0,0,0,0,2,1,2,0,0,0,0,2,0,0,0,0,2,0,0,0,0,0],[0,2,0,0,2,2,0,0,2,3,4,3,4,0,0,2,3,0,0,0,3,3,0,0,0,2,0,0,0,3],[4,5,0,0,0,5,3,5,5,0,0,0,0,0,0,4,0,3,1,0,4,4,0,0,0,0,3,3,4,0],[4,4,0,4,0,4,0,0,4,4,0,5,5,5,0,0,0,4,0,0,0,0,3,0,0,3,0,0,0,4],[0,4,0,0,2,2,0,0,0,3,0,3,0,0,0,0,2,0,3,0,0,0,0,0,0,0,0,0,3,0]]};
+const TAGS = DATA.tags, SERIES = DATA.courses, R = DATA.R;
+const NU = R.length, NC = SERIES.length, NT = TAGS.length, K_NEIGH = 10;
+
+// ---- Series feature matrix F (series x genres) and its row-normalised copy ----
+const F = SERIES.map(c => TAGS.map(t => c[2][t] || 0));
+const norm = v => Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+const Fn = F.map(r => { const n = norm(r); return r.map(x => x / n); });
+const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+
+// ---- Item-based CF: mean-centre ratings, cosine similarity between series columns ----
+const means = R.map(r => { const v = r.filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; });
+const C = R.map((r, u) => r.map(x => x > 0 ? x - means[u] : 0));
+const cols = Array.from({length: NC}, (_, j) => C.map(r => r[j]));
+const S = cols.map((a, i) => cols.map((b, j) => {
+  if (i === j) return 0;
+  const na = norm(a) || 1, nb = norm(b) || 1;
+  return dot(a, b) / (na * nb);
+}));
+
+function cfScores(u) {
+  const rated = R[u].map((x, i) => x > 0 ? i : -1).filter(i => i >= 0);
+  return Array.from({length: NC}, (_, j) => {
+    const sims = rated.map(i => S[j][i]);
+    const top = sims.map((s, k) => k).sort((a, b) => Math.abs(sims[b]) - Math.abs(sims[a])).slice(0, K_NEIGH);
+    const den = top.reduce((s, k) => s + Math.abs(sims[k]), 0);
+    return den > 0 ? top.reduce((s, k) => s + sims[k] * C[u][rated[k]], 0) / den : 0;
+  });
+}
+
+// ---- Content-based: taste profile weighted by (rating - own mean) ----
+function scoresFromProfile(p) {
+  const n = norm(p);
+  return Fn.map(f => n > 0 ? dot(f, p) / n : 0);
+}
+function cbScores(u) {
+  const rated = R[u].map((x, i) => x > 0 ? i : -1).filter(i => i >= 0);
+  const vals = rated.map(i => R[u][i]);
+  const m = vals.reduce((a, b) => a + b, 0) / vals.length;
+  let w = vals.map(v => v - m);
+  if (w.every(x => Math.abs(x) < 1e-9)) w = w.map(() => 1);
+  const p = Array(NT).fill(0);
+  rated.forEach((i, k) => F[i].forEach((x, t) => p[t] += w[k] * x));
+  return scoresFromProfile(p);
+}
+
+
+function topK(s, u, k = 5) {
+  return s.map((v, j) => [v, j]).filter(([, j]) => R[u][j] === 0)
+          .sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, k);
+}
+// Content-based explanation: genres the series shares with the viewer's taste
+function cbProfile(u) {
+  const rated = R[u].map((x, i) => x > 0 ? i : -1).filter(i => i >= 0);
+  const vals = rated.map(i => R[u][i]);
+  const m = vals.reduce((a, b) => a + b, 0) / vals.length;
+  let w = vals.map(v => v - m);
+  if (w.every(x => Math.abs(x) < 1e-9)) w = w.map(() => 1);
+  const p = Array(NT).fill(0);
+  rated.forEach((i, k) => F[i].forEach((x, t) => p[t] += w[k] * x));
+  return p;
+}
+function cbExplain(u, j) {
+  const p = cbProfile(u);
+  const sh = p.map((v, t) => [v * F[j][t], t]).sort((a, b) => b[0] - a[0]).slice(0, 2).filter(([v]) => v > 0);
+  return sh.map(([, t]) => TAGS[t]);
+}
+function explain(u, j) {
+  const liked = R[u].map((x, i) => x >= 4 ? i : -1).filter(i => i >= 0);
+  return liked.map(i => [S[j][i], i]).sort((a, b) => b[0] - a[0]).slice(0, 2).filter(([s]) => s > 0).map(([, i]) => SERIES[i][1]);
+}
+
+// ---- UI ----
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stars = n => '<span class="stars">' + '★'.repeat(n) + '<span class="off">' + '★'.repeat(5 - n) + '</span></span>';
+
+function recRow(i, title, why, w) {
+  return `<div class="rec"><div class="n">${i + 1}</div><div style="flex:1"><div class="t">${esc(title)}</div>` +
+    (why ? `<div class="why">${why}</div>` : '') + `<div class="bar"><i style="width:${w}%"></i></div></div></div>`;
+}
+function renderViewer() {
+  let u = parseInt($('uid').value, 10);
+  if (isNaN(u)) u = 0;
+  u = Math.max(0, Math.min(NU - 1, u)); $('uid').value = u;
+  const cb = topK(cbScores(u), u), cf = topK(cfScores(u), u);
+  const bw = (list, s) => { const b = list[0] ? list[0][0] : 1; return Math.max(0, Math.round(100 * s / (b || 1))); };
+  $('recs').innerHTML = cb.map(([s, j], i) => {
+    const g = cbExplain(u, j);
+    return recRow(i, SERIES[j][1], g.length ? 'Genres: ' + g.join(', ') : '', bw(cb, s));
+  }).join('');
+  $('recsCF').innerHTML = cf.map(([s, j], i) => {
+    const why = explain(u, j);
+    return recRow(i, SERIES[j][1], why.length ? 'Because you liked ' + why.map(esc).join(', ') : '', bw(cf, s));
+  }).join('');
+  const rated = R[u].map((x, i) => [x, i]).filter(([x]) => x > 0).sort((a, b) => b[0] - a[0]);
+  $('ratedTitle').textContent = `Series viewer ${u} rated (${rated.length})`;
+  $('rated').innerHTML = rated.map(([x, i]) => `<li><span>${esc(SERIES[i][1])}</span>${stars(x)}</li>`).join('');
+}
+
+const defaults = {Crime: 5, Thriller: 4, Action: 2};
+$('sliders').innerHTML = TAGS.map((t, i) => `<div class="slider"><label for="t${i}">${t}</label><input type="range" id="t${i}" min="0" max="5" step="1" value="${defaults[t] || 0}"><output id="o${i}">${defaults[t] || 0}</output></div>`).join('');
+function renderNew() {
+  const p = TAGS.map((t, i) => { const v = +$('t' + i).value; $('o' + i).textContent = v; return v; });
+  if (norm(p) === 0) { $('recs2').innerHTML = '<p class="note">Move at least one slider above 0.</p>'; return; }
+  const s = scoresFromProfile(p);
+  const top = s.map((v, j) => [v, j]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 5);
+  $('recs2').innerHTML = top.map(([v, j], i) => `<div class="rec"><div class="n">${i + 1}</div><div style="flex:1"><div class="t">${esc(SERIES[j][1])}</div><div class="why">Match ${v.toFixed(2)}</div><div class="bar"><i style="width:${Math.round(100 * v)}%"></i></div></div></div>`).join('');
+}
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+});
+$('go').onclick = renderViewer;
+$('uid').addEventListener('keydown', e => { if (e.key === 'Enter') renderViewer(); });
+$('rnd').onclick = () => { $('uid').value = Math.floor(Math.random() * NU); renderViewer(); };
+TAGS.forEach((t, i) => $('t' + i).oninput = renderNew);
+renderViewer(); renderNew();
+</script>
+</body>
+</html>
