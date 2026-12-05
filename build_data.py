@@ -1,6 +1,6 @@
 """
 Writes docs/movies.js, the movie list the website uses.
-Run it again only if you change the data or MIN_RATINGS in picker.py.
+Run it again only if you change the data.
 """
 
 import json
