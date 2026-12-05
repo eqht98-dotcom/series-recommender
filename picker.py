@@ -26,7 +26,7 @@ import os
 from collections import defaultdict
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ml-latest-small")
-MIN_RATINGS = 5       # a movie needs at least this many ratings to be shown
+MIN_RATINGS = 1       # every movie that at least one person rated is shown
 WELL_KNOWN = 20       # movies rated by this many people count as well-known
 TOP_N = 10            # how many movies we suggest
 
@@ -43,6 +43,9 @@ def clean_title(raw):
     if raw.endswith(")") and raw[-6:-5] == "(" and raw[-5:-1].isdigit():
         year = int(raw[-5:-1])
         raw = raw[:-7].strip()
+    # drop a trailing alternative title: 'Amelie (Fabuleux destin d'Amélie Poulain, Le)' -> 'Amelie'
+    while raw.endswith(")") and " (" in raw:
+        raw = raw[: raw.rfind(" (")].strip()
     for article in ("The", "A", "An", "Les", "La", "Le", "Il", "Das", "Die", "El"):
         suffix = ", " + article
         if raw.endswith(suffix):

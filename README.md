@@ -38,7 +38,7 @@ python build_data.py    # only if you change the data
 ```
 
 ## Data
-- **Ratings and genres:** MovieLens `ml-latest-small` — 3,649 movies that at least 5 people rated, up to 2018
+- **Ratings and genres:** MovieLens `ml-latest-small` — all 9,690 movies in the dataset (every movie at least one person rated), up to 2018.
   Well-known movies (20+ ratings) come first when matches tie, so one lucky 5-star rating can't push an unknown movie to the top.
 - **Director, cast, length, story source:** looked up live from [Wikidata](https://www.wikidata.org)
   by the movie's IMDb id when you open a movie. Wikidata is open and free; some movies have missing fields.
