@@ -19,7 +19,7 @@ A simple content-based match:
 
 - **Match** = how many of your genres the movie has ÷ how many genres you picked.
   Picking Crime + Mystery + Action and a movie that is Crime | Mystery gives 2 / 3 = 67 %.
-- Movies are sorted by match; when two tie, the one people rated higher comes first.
+- Movies are sorted by match; when two tie, a well-known movie (rated by 20+ people) comes first, then the higher-rated one.
 - Movies with a 0 % match are not shown. Hidden movies are skipped.
 
 ## Files
@@ -38,8 +38,8 @@ python build_data.py    # only if you change the data
 ```
 
 ## Data
-- **Ratings and genres:** MovieLens `ml-latest-small` — 882 movies that at least 30 people rated
-  (so one lucky 5-star rating can't push an unknown movie to the top).
+- **Ratings and genres:** MovieLens `ml-latest-small` — 3,649 movies that at least 5 people rated, up to 2018
+  Well-known movies (20+ ratings) come first when matches tie, so one lucky 5-star rating can't push an unknown movie to the top.
 - **Director, cast, length, story source:** looked up live from [Wikidata](https://www.wikidata.org)
   by the movie's IMDb id when you open a movie. Wikidata is open and free; some movies have missing fields.
 - Hidden movies are saved in your browser only. Another device or clearing the browser brings them back.

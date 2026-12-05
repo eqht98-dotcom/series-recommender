@@ -9,13 +9,16 @@ How it decides (the "AI" part, a simple content-based match):
   2. Match = how many of YOUR genres the movie has, divided by how many
      genres you picked.  Picking Crime + Mystery + Action and a movie that is
      Crime | Mystery gives a match of 2 / 3 = 67 %.
-  3. Movies are sorted by match first, then by the average star rating that
-     real viewers gave them (MovieLens).  Movies with a 0 % match are dropped.
+  3. Movies are sorted by match first.  When two movies tie, a well-known
+     movie (rated by at least WELL_KNOWN people) comes before a lesser-known
+     one, and then the higher average star rating wins.  Movies with a 0 %
+     match are dropped.
   4. Movies you hid ("not for me" / already watched) never come back.
 
 Data: MovieLens "ml-latest-small" (GroupLens Research, University of
-Minnesota).  We keep movies rated by at least MIN_RATINGS people, so one
-lucky 5-star rating cannot push an unknown movie to the top.
+Minnesota).  We keep movies rated by at least MIN_RATINGS people, and put
+well-known movies first, so one lucky 5-star rating cannot push an unknown
+movie to the top.
 """
 
 import csv
@@ -23,7 +26,8 @@ import os
 from collections import defaultdict
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ml-latest-small")
-MIN_RATINGS = 30      # a movie needs at least this many ratings to be shown
+MIN_RATINGS = 5       # a movie needs at least this many ratings to be shown
+WELL_KNOWN = 20       # movies rated by this many people count as well-known
 TOP_N = 10            # how many movies we suggest
 
 # The genres a user can pick (MovieLens names; "IMAX" is a screen format, not a genre)
@@ -104,8 +108,9 @@ def recommend(movies, liked, hidden=(), n=TOP_N):
         s = match(m, liked)
         if s > 0:
             scored.append((s, m))
-    # best match first; equal matches -> higher rating -> more ratings -> title
-    scored.sort(key=lambda sm: (-sm[0], -sm[1]["rating"], -sm[1]["votes"], sm[1]["title"]))
+    # best match first; equal matches -> well-known first -> higher rating -> more ratings -> title
+    scored.sort(key=lambda sm: (-sm[0], sm[1]["votes"] < WELL_KNOWN, -sm[1]["rating"],
+                                -sm[1]["votes"], sm[1]["title"]))
     return scored[:n]
 
 
