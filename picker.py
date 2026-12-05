@@ -99,7 +99,7 @@ def load_movies(min_ratings=MIN_RATINGS):
     return movies
 
 
-def match(movie, liked):
+def match(movie, liked, penalty=EXTRA_PENALTY):
     """Share of the user's genres the movie has, minus 5 % per extra genre (0.0 to 1.0).
     A movie with none of the user's genres scores 0 and is never shown."""
     if not liked:
@@ -108,17 +108,17 @@ def match(movie, liked):
     if shared == 0:
         return 0.0
     extra = len(movie["genres"]) - shared
-    return max(0.0, shared / len(liked) - EXTRA_PENALTY * extra)
+    return max(0.0, shared / len(liked) - penalty * extra)
 
 
-def recommend(movies, liked, hidden=(), n=TOP_N):
+def recommend(movies, liked, hidden=(), n=TOP_N, penalty=EXTRA_PENALTY):
     """Return the top-n movies for the liked genres, skipping hidden movie ids."""
     hidden = set(hidden)
     scored = []
     for m in movies:
         if m["id"] in hidden:
             continue
-        s = match(m, liked)
+        s = match(m, liked, penalty)
         if s > 0 or set(m["genres"]) & set(liked):
             scored.append((s, m))
     # well-known movies first; then best match -> higher rating -> more ratings -> title

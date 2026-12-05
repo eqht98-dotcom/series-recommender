@@ -29,6 +29,7 @@ A simple content-based match:
 | File | Purpose |
 |---|---|
 | `picker.py` | The recommender: loads the data, computes the match, ranks. Run it for a command-line version. |
+| `evaluate.py` | Offline test on real MovieLens viewers; writes `results.json`. |
 | `build_data.py` | Writes `docs/movies.js` (the movie list the website uses) from the dataset. |
 | `docs/index.html` | The website (same rules as `picker.py`). |
 | `ml-latest-small/` | The MovieLens dataset (see its README for the licence). |
@@ -36,8 +37,27 @@ A simple content-based match:
 ## Run
 ```bash
 python picker.py        # command-line version, no packages needed
+python evaluate.py      # offline test (needs numpy, about 30 s)
 python build_data.py    # only if you change the data
 ```
+
+## Offline test (610 real viewers, 5 random splits, top 10)
+Each viewer's 3 most-liked genres stand in for the genres they would tick; 25 % of their ratings are hidden.
+A hit is a hidden movie they rated 4 or more.
+
+| Method | HitRate@10 | Precision@10 | Suggestions with ≥ 2 of the 3 genres |
+|---|---|---|---|
+| Movie Picker, 0 % penalty | 0.315 | 0.047 | 100 % |
+| **Movie Picker, 5 % penalty (used)** | **0.263** | **0.037** | **100 %** |
+| Movie Picker, 10 % / 20 % penalty | 0.262 / 0.266 | 0.037 | 100 % |
+| Same genres, random order | 0.029 | 0.003 | 24 % |
+| Most-rated movies for everyone | 0.605 | 0.141 | 23 % |
+
+The ranking is about 9 times better than random movies from the same genres. The 5 % penalty costs some
+hits because it favours movies with exactly your genres, which tend to be less watched; we keep it because
+it ranks exact matches first, which is what users asked for. Recommending the most-rated movies scores
+highest on hits, because people mostly rate popular movies, but 3 in 4 of those suggestions ignore the
+genres you picked.
 
 ## Data
 - **Ratings and genres:** MovieLens `ml-latest-small` — all 9,690 movies in the dataset (every movie at least one person rated), up to 2018.
