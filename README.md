@@ -17,9 +17,12 @@ The site works in Arabic and English. Movie titles and people's names stay in En
 ## How it chooses (the AI part)
 A simple content-based match:
 
-- **Match** = how many of your genres the movie has ÷ how many genres you picked.
-  Picking Crime + Mystery + Action and a movie that is Crime | Mystery gives 2 / 3 = 67 %.
-- Movies are sorted by match; when two tie, a well-known movie (rated by 20+ people) comes first, then the higher-rated one.
+- **Match** = how many of your genres the movie has ÷ how many genres you picked,
+  minus 5 % for every extra genre the movie has that you didn't pick.
+  Picking Action + Crime + Drama: The Dark Knight (Action | Crime | Drama) = 100 %,
+  Fight Club (Action | Crime | Drama | Thriller) = 95 %.
+  The penalty is small so a strong movie with many genres isn't pushed far down.
+- Well-known movies (rated by 20+ people) come first, sorted by match; when two tie, the higher-rated one wins. Lesser-known movies follow in the same order.
 - Movies with a 0 % match are not shown. Hidden movies are skipped.
 
 ## Files
@@ -39,7 +42,7 @@ python build_data.py    # only if you change the data
 
 ## Data
 - **Ratings and genres:** MovieLens `ml-latest-small` — all 9,690 movies in the dataset (every movie at least one person rated), up to 2018.
-  Well-known movies (20+ ratings) come first when matches tie, so one lucky 5-star rating can't push an unknown movie to the top.
+  Well-known movies (20+ ratings) come first, so one lucky 5-star rating can't push an unknown movie to the top.
 - **Director, cast, length, story source:** looked up live from [Wikidata](https://www.wikidata.org)
   by the movie's IMDb id when you open a movie. Wikidata is open and free; some movies have missing fields.
 - Hidden movies are saved in your browser only. Another device or clearing the browser brings them back.

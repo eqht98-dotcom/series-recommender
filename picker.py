@@ -7,12 +7,16 @@ Pick the genres you like and get 10 movies to watch.
 How it decides (the "AI" part, a simple content-based match):
   1. Every movie has a list of genres, e.g. Crime | Mystery | Thriller.
   2. Match = how many of YOUR genres the movie has, divided by how many
-     genres you picked.  Picking Crime + Mystery + Action and a movie that is
-     Crime | Mystery gives a match of 2 / 3 = 67 %.
-  3. Movies are sorted by match first.  When two movies tie, a well-known
-     movie (rated by at least WELL_KNOWN people) comes before a lesser-known
-     one, and then the higher average star rating wins.  Movies with a 0 %
-     match are dropped.
+     genres you picked, minus 5 % for every extra genre you did not pick.
+     You pick Action + Crime + Drama:
+       The Dark Knight  (Action | Crime | Drama)             -> 3/3        = 100 %
+       Fight Club       (Action | Crime | Drama | Thriller)  -> 3/3 - 5 %  =  95 %
+     The penalty is small on purpose, so a strong movie with many genres
+     is not pushed far down.
+  3. Well-known movies (rated by at least WELL_KNOWN people) come first, so
+     a movie with a single 5-star rating can't jump to the top.  Within each
+     group, movies are sorted by match, and when two tie, the higher average
+     star rating wins.  Movies that share no genre with you are dropped.
   4. Movies you hid ("not for me" / already watched) never come back.
 
 Data: MovieLens "ml-latest-small" (GroupLens Research, University of
@@ -29,6 +33,7 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ml-latest-s
 MIN_RATINGS = 1       # every movie that at least one person rated is shown
 WELL_KNOWN = 20       # movies rated by this many people count as well-known
 TOP_N = 10            # how many movies we suggest
+EXTRA_PENALTY = 0.05  # 5 % off for every genre the movie has that the user did not pick
 
 # The genres a user can pick (MovieLens names; "IMAX" is a screen format, not a genre)
 GENRES = ["Action", "Adventure", "Animation", "Children", "Comedy", "Crime",
@@ -95,10 +100,15 @@ def load_movies(min_ratings=MIN_RATINGS):
 
 
 def match(movie, liked):
-    """Share of the user's genres that this movie has (0.0 to 1.0)."""
+    """Share of the user's genres the movie has, minus 5 % per extra genre (0.0 to 1.0).
+    A movie with none of the user's genres scores 0 and is never shown."""
     if not liked:
         return 0.0
-    return len(set(movie["genres"]) & set(liked)) / len(liked)
+    shared = len(set(movie["genres"]) & set(liked))
+    if shared == 0:
+        return 0.0
+    extra = len(movie["genres"]) - shared
+    return max(0.0, shared / len(liked) - EXTRA_PENALTY * extra)
 
 
 def recommend(movies, liked, hidden=(), n=TOP_N):
@@ -109,10 +119,10 @@ def recommend(movies, liked, hidden=(), n=TOP_N):
         if m["id"] in hidden:
             continue
         s = match(m, liked)
-        if s > 0:
+        if s > 0 or set(m["genres"]) & set(liked):
             scored.append((s, m))
-    # best match first; equal matches -> well-known first -> higher rating -> more ratings -> title
-    scored.sort(key=lambda sm: (-sm[0], sm[1]["votes"] < WELL_KNOWN, -sm[1]["rating"],
+    # well-known movies first; then best match -> higher rating -> more ratings -> title
+    scored.sort(key=lambda sm: (sm[1]["votes"] < WELL_KNOWN, -sm[0], -sm[1]["rating"],
                                 -sm[1]["votes"], sm[1]["title"]))
     return scored[:n]
 

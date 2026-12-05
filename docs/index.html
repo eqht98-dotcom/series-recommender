@@ -114,8 +114,8 @@ const T = {
    resT:n=>`أفضل ${n} لك`,resEmpty:"اقتراحاتك",empty:"اختر نوع واحد على الأقل.",none:"ما بقي أفلام بهذي الأنواع. جرّب أنواع ثانية أو استرجع المخفية.",
    match:"تطابق",from:n=>`من ${n} شخص`,hide:"إخفاء",
    howT:"كيف يختار؟",how1:"لكل فيلم أنواع، مثل: جريمة، غموض، تشويق.",
-   how2:"نسبة التطابق = كم نوع من اختياراتك موجود في الفيلم ÷ عدد الأنواع اللي اخترتها.",
-   how3:"نرتّب الأفلام من الأعلى تطابقاً. وإذا تساوت، يتقدّم الفيلم المعروف (قيّمه 20 شخص أو أكثر)، ثم الأعلى تقييماً.",
+   how2:"نسبة التطابق = كم نوع من اختياراتك موجود في الفيلم ÷ عدد الأنواع اللي اخترتها، وننقص 5% عن كل نوع زايد في الفيلم ما اخترته.",
+   how3:"الأفلام المعروفة (قيّمها 20 شخص أو أكثر) تطلع أول، ونرتّبها من الأعلى تطابقاً، وإذا تساوت يتقدّم الأعلى تقييماً. بعدها تجي الأفلام الأقل شهرة بنفس الترتيب.",
    how4:"الفيلم اللي تضغط عليه ✕ ما يرجع لك، ويطلع مكانه اقتراح جديد.",
    credit:'التقييمات من <a href="https://grouplens.org/datasets/movielens/" target="_blank" rel="noopener">MovieLens</a> (GroupLens، جامعة مينيسوتا) — تفاصيل الأفلام من <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. مشروع CSC 387.',
    dir:"المخرج",cast:"الممثلون",len:"المدة",story:"القصة",genres:"الأنواع",rating:"التقييم",
@@ -129,8 +129,8 @@ const T = {
    resT:n=>`Your top ${n}`,resEmpty:"Your picks",empty:"Pick at least one genre.",none:"No movies left for these genres. Try other genres or bring hidden ones back.",
    match:"match",from:n=>`from ${n} people`,hide:"Hide",
    howT:"How does it choose?",how1:"Every movie has genres, e.g. Crime, Mystery, Thriller.",
-   how2:"Match = how many of your genres the movie has ÷ how many genres you picked.",
-   how3:"Movies are sorted by match. When two tie, a well-known movie (rated by 20+ people) comes first, then the higher-rated one.",
+   how2:"Match = how many of your genres the movie has ÷ how many genres you picked, minus 5% for every extra genre you didn't pick.",
+   how3:"Well-known movies (rated by 20+ people) come first, sorted by match; when two tie, the higher-rated one wins. Lesser-known movies follow in the same order.",
    how4:"A movie you tap ✕ on never comes back, and a new one takes its place.",
    credit:'Ratings from <a href="https://grouplens.org/datasets/movielens/" target="_blank" rel="noopener">MovieLens</a> (GroupLens, University of Minnesota). Movie details from <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. CSC 387 project.',
    dir:"Director",cast:"Cast",len:"Length",story:"Story",genres:"Genres",rating:"Rating",
@@ -154,12 +154,19 @@ const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 
 // ---------- the recommender (same rules as picker.py) ----------
 const WELL_KNOWN = 20;   // movies rated by at least this many people come first when matches tie
-function match(m){ return liked.length ? m.genres.filter(g=>liked.includes(g)).length / liked.length : 0; }
+const EXTRA_PENALTY = 0.05;  // 5% off for every genre the movie has that the user did not pick
+function shared(m){ return m.genres.filter(g=>liked.includes(g)).length; }
+function match(m){
+  if(!liked.length) return 0;
+  const s = shared(m); if(!s) return 0;
+  const extra = m.genres.length - s;
+  return Math.max(0, s / liked.length - EXTRA_PENALTY * extra);
+}
 function recommend(n=10){
   const out=[];
-  for(const m of movies){ if(hidden.has(m.id)) continue; const s=match(m); if(s>0) out.push([s,m]); }
+  for(const m of movies){ if(hidden.has(m.id)) continue; const s=match(m); if(s>0 || shared(m)>0) out.push([s,m]); }
   const known = m => m.votes>=WELL_KNOWN ? 0 : 1;
-  out.sort((a,b)=> b[0]-a[0] || known(a[1])-known(b[1]) || b[1].rating-a[1].rating || b[1].votes-a[1].votes || (a[1].title<b[1].title?-1:a[1].title>b[1].title?1:0));
+  out.sort((a,b)=> known(a[1])-known(b[1]) || b[0]-a[0] || b[1].rating-a[1].rating || b[1].votes-a[1].votes || (a[1].title<b[1].title?-1:a[1].title>b[1].title?1:0));
   return out.slice(0,n);
 }
 
