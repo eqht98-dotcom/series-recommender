@@ -9,7 +9,7 @@ people to movies (GroupLens Research, University of Minnesota).
     (TiiS) 5, 4: 19:1-19:19. https://doi.org/10.1145/2827872
 
 Download it from https://grouplens.org/datasets/movielens/ and unzip it so
-that the folder "ml-latest-small" sits next to this file.
+that the folder "ml-latest-small" sits in the folder above this one.
 
 To keep the problem small and the ratings dense enough to learn from, we keep
   * movies rated by at least MIN_MOVIE_RATINGS people, and
@@ -23,7 +23,7 @@ from collections import Counter
 
 import numpy as np
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ml-latest-small")
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ml-latest-small")
 MIN_MOVIE_RATINGS = 50
 MIN_USER_RATINGS = 10
 

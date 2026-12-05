@@ -1,41 +1,49 @@
-# Movie Recommender — CSC 387 Project
+# Movie Picker — CSC 387 Project
 
-A small AI system that recommends movies using **real ratings from real people**
-(the MovieLens dataset), comparing two classic methods:
-content-based filtering and item-based collaborative filtering.
+Pick the genres you like and get **10 movies** to watch, ranked by how well they
+match your taste and by real ratings from real people.
+
+**Try it:** https://eqht98-dotcom.github.io/series-recommender/
+
+## What it does
+1. You tap the genres you like (e.g. Crime, Mystery, Action).
+2. You get the 10 best-matching movies.
+3. Tap **✕** on a movie you've seen or don't want: it never comes back and a new one takes its place.
+4. Tap a movie to see its **director, main cast, length** and whether the story is
+   **based on real events**, **adapted from a book**, or **made up**.
+
+The site works in Arabic and English. Movie titles and people's names stay in English.
+
+## How it chooses (the AI part)
+A simple content-based match:
+
+- **Match** = how many of your genres the movie has ÷ how many genres you picked.
+  Picking Crime + Mystery + Action and a movie that is Crime | Mystery gives 2 / 3 = 67 %.
+- Movies are sorted by match; when two tie, the one people rated higher comes first.
+- Movies with a 0 % match are not shown. Hidden movies are skipped.
 
 ## Files
 | File | Purpose |
 |---|---|
-| `data.py` | Loads MovieLens; keeps movies with ≥ 50 ratings and viewers with ≥ 10 of them |
-| `recommender.py` | Content-based and Item-based CF recommenders |
-| `evaluate.py` | Hold-out evaluation (Precision/Recall/HitRate@5, coverage), chart |
-| `main.py` | Interactive demo (existing viewer: both methods; new viewer: content-based) |
-| `docs/index.html` | Web demo, English or Arabic, no install needed |
-| `ml-latest-small/` | The MovieLens dataset (see its README for the licence) |
+| `picker.py` | The recommender: loads the data, computes the match, ranks. Run it for a command-line version. |
+| `build_data.py` | Writes `docs/movies.js` (the movie list the website uses) from the dataset. |
+| `docs/index.html` | The website (same rules as `picker.py`). |
+| `ml-latest-small/` | The MovieLens dataset (see its README for the licence). |
+| `v1/`, `docs/v1/` | The earlier version that compared content-based and collaborative filtering. |
 
 ## Run
 ```bash
-pip install numpy matplotlib     # matplotlib only needed for the chart
-python evaluate.py               # prints results, writes results.json + chart
-python main.py                   # interactive demo
+python picker.py        # command-line version, no packages needed
+python build_data.py    # only if you change the data
 ```
 
 ## Data
-562 real viewers, 450 movies, 41,084 ratings (0.5–5 stars); 84% of the viewer–movie grid is empty.
-Viewer IDs are the original MovieLens userIds.
+- **Ratings and genres:** MovieLens `ml-latest-small` — 882 movies that at least 30 people rated
+  (so one lucky 5-star rating can't push an unknown movie to the top).
+- **Director, cast, length, story source:** looked up live from [Wikidata](https://www.wikidata.org)
+  by the movie's IMDb id when you open a movie. Wikidata is open and free; some movies have missing fields.
+- Hidden movies are saved in your browser only. Another device or clearing the browser brings them back.
 
-## Results (5 random splits, mean ± std)
-| Model | P@5 | R@5 | Hit@5 | Coverage |
-|---|---|---|---|---|
-| Content-based | 0.068 ± 0.003 | 0.031 ± 0.003 | 0.250 ± 0.016 | 83% |
-| Item-CF | 0.083 ± 0.004 | 0.032 ± 0.002 | 0.281 ± 0.011 | 92% |
-
-## Dataset credit
-This project uses the MovieLens ml-latest-small dataset from GroupLens Research,
-University of Minnesota, under its licence (research and education only, no commercial use;
-no endorsement by the University of Minnesota or GroupLens is implied).
-
-F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context.
-ACM Transactions on Interactive Intelligent Systems (TiiS) 5, 4: 19:1–19:19.
-https://doi.org/10.1145/2827872
+## Credit
+F. Maxwell Harper and Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context.*
+ACM Transactions on Interactive Intelligent Systems 5(4): 19. https://doi.org/10.1145/2827872
