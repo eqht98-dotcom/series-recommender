@@ -32,7 +32,6 @@ A simple content-based match:
 | `build_data.py` | Writes `docs/movies.js` (the movie list the website uses) from the dataset. |
 | `docs/index.html` | The website (same rules as `picker.py`). |
 | `ml-latest-small/` | The MovieLens dataset (see its README for the licence). |
-| `v1/`, `docs/v1/` | The earlier version that compared content-based and collaborative filtering. |
 
 ## Run
 ```bash
