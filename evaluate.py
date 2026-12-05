@@ -1,141 +1,82 @@
 """
-Offline test of the Movie Picker on real MovieLens viewers.
+Offline test of the Movie Picker on 610 real MovieLens viewers.
 
-Real viewers did not tick genres, so we simulate it:
-  1. Hide 25 % of each viewer's ratings (the "future").
-  2. From the other 75 %, take the 3 genres that appear most often in the
-     movies the viewer liked (rated 4 or more).  These are "their picks".
-  3. Ask the picker for 10 movies, skipping movies the viewer already rated
-     in the 75 % (as if they had pressed X on them).
-  4. A suggestion is a hit if it is one of the hidden movies the viewer
-     rated 4 or more.
+For each viewer:
+  1. Hide 25 % of their ratings.
+  2. Their 3 most-liked genres (from the other 75 %) stand in for the genres
+     they would tick on the website.
+  3. Ask for 10 movies, skipping movies they already rated.
+  4. A hit = a hidden movie they rated 4 or more.
+Averages are recomputed from the 75 % only, so the test never sees the hidden
+ratings.  Repeated with 5 random splits.
 
-Averages and rating counts are recomputed from the 75 % only, so the test
-never peeks at the hidden ratings.  We repeat with 5 random splits.
-
-Compared:
-  - Movie Picker with extra-genre penalty 0 %, 5 % (ours), 10 %, 20 %
-  - Same genres, random order   (does the ranking help?)
-  - Most-rated movies for everyone, ignoring genres (non-personal)
-
-Metrics (top 10):
-  HitRate  = share of viewers who got at least one hit
-  Precision = share of the 10 suggestions that were hits
-  Genre fit = share of suggestions that contain at least 2 of the 3 picked genres
-Run:  python evaluate.py        (needs numpy; about half a minute)
+Compared with: random movies from the same genres, and the most-rated
+movies for everyone.
+Run:  python evaluate.py   (no extra libraries, about a minute)
 """
 
 import csv
-import json
-import os
+import random
 from collections import Counter, defaultdict
 
-import numpy as np
+from picker import DATA_DIR, load_movies, recommend
 
-from picker import DATA_DIR, GENRES, WELL_KNOWN, load_movies, recommend
+movies = load_movies()
+by_id = {m["id"]: m for m in movies}
 
-TOP = 10
-SEEDS = [0, 1, 2, 3, 4]
-PENALTIES = [0.0, 0.05, 0.10, 0.20]
-LIKED = 4.0
+ratings = defaultdict(list)                      # viewer -> [(movie id, stars)]
+with open(DATA_DIR + "/ratings.csv", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        if int(row["movieId"]) in by_id:
+            ratings[row["userId"]].append((int(row["movieId"]), float(row["rating"])))
 
+methods = ["Movie Picker", "Random, same genres", "Most-rated for everyone"]
+hits = {name: [] for name in methods}            # HitRate per split
+fit = {name: [] for name in methods}             # share of suggestions with 2+ picked genres
 
-def load_ratings():
-    rows = []
-    with open(os.path.join(DATA_DIR, "ratings.csv"), newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            rows.append((int(r["userId"]), int(r["movieId"]), float(r["rating"])))
-    return rows
+for seed in range(5):
+    rnd = random.Random(seed)
+    train, test = {}, {}
+    for viewer, items in ratings.items():
+        items = items[:]
+        rnd.shuffle(items)
+        k = len(items) // 4
+        test[viewer], train[viewer] = items[:k], items[k:]
 
+    # averages and counts from the training ratings only
+    total, count = Counter(), Counter()
+    for items in train.values():
+        for mid, stars in items:
+            total[mid] += stars
+            count[mid] += 1
+    known = [dict(m, rating=round(total[m["id"]] / count[m["id"]], 2), votes=count[m["id"]])
+             for m in movies if count[m["id"]]]
+    popular = sorted(known, key=lambda m: -m["votes"])
 
-def main():
-    movies = load_movies(min_ratings=1)          # the full catalogue the website shows
-    idx = {m["id"]: i for i, m in enumerate(movies)}
-    G = np.array([[g in m["genres"] for g in GENRES] for m in movies], dtype=float)
-    n_genres = G.sum(1)
-    title_rank = np.argsort(np.argsort([m["title"] for m in movies]))  # for ties, like picker.py
+    n, h, g = 0, Counter(), Counter()
+    for viewer in ratings:
+        liked_movies = [mid for mid, stars in train[viewer] if stars >= 4]
+        relevant = {mid for mid, stars in test[viewer] if stars >= 4}
+        if not liked_movies or not relevant:
+            continue
+        genre_count = Counter(gn for mid in liked_movies for gn in by_id[mid]["genres"])
+        picks = [gn for gn, _ in genre_count.most_common(3)]
+        seen = {mid for mid, _ in train[viewer]}
 
-    by_user = defaultdict(list)
-    for u, mid, r in load_ratings():
-        if mid in idx:
-            by_user[u].append((idx[mid], r))
-    users = sorted(u for u in by_user if len(by_user[u]) >= 8)
+        same_genre = [m for m in known if m["id"] not in seen and set(m["genres"]) & set(picks)]
+        lists = {
+            "Movie Picker": [m for _, m in recommend(known, picks, seen)],
+            "Random, same genres": rnd.sample(same_genre, min(10, len(same_genre))),
+            "Most-rated for everyone": [m for m in popular if m["id"] not in seen][:10],
+        }
+        n += 1
+        for name, recs in lists.items():
+            h[name] += any(m["id"] in relevant for m in recs)
+            g[name] += sum(len(set(m["genres"]) & set(picks)) >= 2 for m in recs) / len(recs)
+    for name in methods:
+        hits[name].append(h[name] / n)
+        fit[name].append(g[name] / n)
 
-    names = [f"Picker, penalty {int(p * 100)}%" for p in PENALTIES] + \
-            ["Same genres, random order", "Most-rated for everyone"]
-    res = {n: {"hit": [], "prec": [], "fit": []} for n in names}
-
-    for seed in SEEDS:
-        rng = np.random.default_rng(seed)
-        train, test = {}, {}
-        for u in users:
-            items = by_user[u][:]
-            rng.shuffle(items)
-            k = max(1, len(items) // 4)
-            test[u], train[u] = items[:k], items[k:]
-
-        # averages and counts from the training ratings only
-        tot = np.zeros(len(movies)); cnt = np.zeros(len(movies))
-        for u in users:
-            for i, r in train[u]:
-                tot[i] += r; cnt[i] += 1
-        avg = np.where(cnt > 0, tot / np.maximum(cnt, 1), 0.0)
-        unknown = (cnt < WELL_KNOWN).astype(int)
-        popular_order = np.lexsort((title_rank, -cnt))
-
-        stats = {n: [0, 0, 0, 0] for n in names}   # hits-users, hit-items, fit-items, n-users
-        for u in users:
-            liked_train = [i for i, r in train[u] if r >= LIKED]
-            relevant = {i for i, r in test[u] if r >= LIKED}
-            if not liked_train or not relevant:
-                continue
-            c = Counter()
-            for i in liked_train:
-                for g in np.flatnonzero(G[i]):
-                    c[g] += 1
-            picks = [g for g, _ in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:3]]
-            L = np.zeros(len(GENRES)); L[picks] = 1
-            shared = G @ L
-            seen = np.zeros(len(movies), bool); seen[[i for i, _ in train[u]]] = True
-            ok = (shared > 0) & ~seen
-
-            lists = {}
-            for p, name in zip(PENALTIES, names):
-                score = np.maximum(0, shared / len(picks) - p * (n_genres - shared))
-                order = np.lexsort((title_rank, -cnt, -avg, -score, unknown))
-                lists[name] = [i for i in order if ok[i]][:TOP]
-            cand = np.flatnonzero(ok)
-            lists["Same genres, random order"] = list(rng.choice(cand, min(TOP, len(cand)), replace=False))
-            lists["Most-rated for everyone"] = [i for i in popular_order if not seen[i]][:TOP]
-
-            for name, rec in lists.items():
-                h = sum(i in relevant for i in rec)
-                s = stats[name]
-                s[0] += h > 0; s[1] += h; s[2] += sum(shared[i] >= 2 for i in rec); s[3] += 1
-        for name, (hu, hi, fi, n) in stats.items():
-            res[name]["hit"].append(hu / n)
-            res[name]["prec"].append(hi / (n * TOP))
-            res[name]["fit"].append(fi / (n * TOP))
-
-    out = {}
-    print(f"{'Method':30} {'HitRate@10':>14} {'Precision@10':>15} {'Genre fit':>10}")
-    for name in names:
-        r = {k: (float(np.mean(v)), float(np.std(v))) for k, v in res[name].items()}
-        out[name] = r
-        print(f"{name:30} {r['hit'][0]:.3f} ± {r['hit'][1]:.3f}   {r['prec'][0]:.3f} ± {r['prec'][1]:.3f}"
-              f"   {r['fit'][0]:.0%}")
-    with open("results.json", "w") as f:
-        json.dump({"viewers": len(users), "top": TOP, "seeds": SEEDS, "results": out}, f, indent=2)
-
-    # sanity check: the fast version above ranks like picker.recommend()
-    liked = ["Action", "Crime", "Drama"]
-    L = np.array([g in liked for g in GENRES], float); shared = G @ L
-    score = np.maximum(0, shared / 3 - 0.05 * (n_genres - shared))
-    c_all = np.array([m["votes"] for m in movies]); a_all = np.array([m["rating"] for m in movies])
-    order = np.lexsort((title_rank, -c_all, -a_all, -score, (c_all < WELL_KNOWN).astype(int)))
-    fast = [movies[i]["id"] for i in order if shared[i] > 0][:TOP]
-    assert fast == [m["id"] for _, m in recommend(movies, liked)], "fast ranking differs"
-
-
-if __name__ == "__main__":
-    main()
+print(f"{'Method':26} {'HitRate@10':>11} {'Genre fit':>10}")
+for name in methods:
+    print(f"{name:26} {sum(hits[name]) / 5:11.3f} {sum(fit[name]) / 5:10.0%}")

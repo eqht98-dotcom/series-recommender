@@ -23,13 +23,13 @@ A simple content-based match:
   Fight Club (Action | Crime | Drama | Thriller) = 95 %.
   The penalty is small so a strong movie with many genres isn't pushed far down.
 - Well-known movies (rated by 20+ people) come first, sorted by match; when two tie, the higher-rated one wins. Lesser-known movies follow in the same order.
-- Movies with a 0 % match are not shown. Hidden movies are skipped.
+- Movies that share no genre with you are not shown. Hidden movies are skipped.
 
 ## Files
 | File | Purpose |
 |---|---|
-| `picker.py` | The recommender: loads the data, computes the match, ranks. Run it for a command-line version. |
-| `evaluate.py` | Offline test on real MovieLens viewers; writes `results.json`. |
+| `picker.py` | The recommender (96 lines): loads the data, computes the match, ranks. Run it for a command-line version. |
+| `evaluate.py` | Offline test on 610 real MovieLens viewers. |
 | `build_data.py` | Writes `docs/movies.js` (the movie list the website uses) from the dataset. |
 | `docs/index.html` | The website (same rules as `picker.py`). |
 | `ml-latest-small/` | The MovieLens dataset (see its README for the licence). |
@@ -37,7 +37,7 @@ A simple content-based match:
 ## Run
 ```bash
 python picker.py        # command-line version, no packages needed
-python evaluate.py      # offline test (needs numpy, about 30 s)
+python evaluate.py      # offline test (no packages needed, about a minute)
 python build_data.py    # only if you change the data
 ```
 
@@ -45,19 +45,15 @@ python build_data.py    # only if you change the data
 Each viewer's 3 most-liked genres stand in for the genres they would tick; 25 % of their ratings are hidden.
 A hit is a hidden movie they rated 4 or more.
 
-| Method | HitRate@10 | Precision@10 | Suggestions with ≥ 2 of the 3 genres |
-|---|---|---|---|
-| Movie Picker, 0 % penalty | 0.315 | 0.047 | 100 % |
-| **Movie Picker, 5 % penalty (used)** | **0.263** | **0.037** | **100 %** |
-| Movie Picker, 10 % / 20 % penalty | 0.262 / 0.266 | 0.037 | 100 % |
-| Same genres, random order | 0.029 | 0.003 | 24 % |
-| Most-rated movies for everyone | 0.605 | 0.141 | 23 % |
+| Method | HitRate@10 | Suggestions with ≥ 2 of the 3 genres |
+|---|---|---|
+| **Movie Picker** | **0.273** | **100 %** |
+| Random movies from the same genres | 0.028 | 24 % |
+| Most-rated movies for everyone | 0.594 | 22 % |
 
-The ranking is about 9 times better than random movies from the same genres. The 5 % penalty costs some
-hits because it favours movies with exactly your genres, which tend to be less watched; we keep it because
-it ranks exact matches first, which is what users asked for. Recommending the most-rated movies scores
-highest on hits, because people mostly rate popular movies, but 3 in 4 of those suggestions ignore the
-genres you picked.
+The ranking finds liked movies about 10 times more often than random movies from the same genres.
+Recommending the most-rated movies scores more hits, because people mostly rate popular movies,
+but almost 4 in 5 of those suggestions ignore the genres you picked, and everyone gets the same list.
 
 ## Data
 - **Ratings and genres:** MovieLens `ml-latest-small` — all 9,690 movies in the dataset (every movie at least one person rated), up to 2018.
