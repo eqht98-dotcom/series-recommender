@@ -5,7 +5,7 @@ match your taste and by real ratings from real people.
 
 **Try it:** https://eqht98-dotcom.github.io/series-recommender/
 
-**Presentation video (about 4 minutes):** [video/movie-picker-presentation.mp4](video/movie-picker-presentation.mp4)
+**Presentation video (about 4 minutes):** https://eqht98-dotcom.github.io/series-recommender/presentation.mp4
 
 ## What it does
 1. You tap the genres you like (e.g. Crime, Mystery, Action).
@@ -34,7 +34,7 @@ A simple content-based match:
 | `evaluate.py` | Offline test on 610 real MovieLens viewers. |
 | `build_data.py` | Writes `docs/movies.js` (the movie list the website uses) from the dataset. |
 | `docs/index.html` | The website (same rules as `picker.py`). |
-| `video/` | The team's recorded presentation. |
+| `docs/presentation.mp4` | The team's recorded presentation (plays at the link above). |
 | `ml-latest-small/` | The MovieLens dataset (see its README for the licence). |
 
 ## Run
